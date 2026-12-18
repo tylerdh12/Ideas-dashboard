@@ -1,0 +1,34 @@
+{
+  "name": "@ideas/workspaces-integrations",
+  "version": "0.1.0",
+  "description": "Provider-agnostic controller and MCP server for N&T Workspaces app integrations (Drive, Docs, Sheets, Slides, Gmail, Calendar, Meet, Gemini Notes).",
+  "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": { "types": "./dist/index.d.ts", "default": "./dist/index.js" },
+    "./adapters": { "types": "./dist/adapters/index.d.ts", "default": "./dist/adapters/index.js" },
+    "./mcp": { "types": "./dist/server/mcp.d.ts", "default": "./dist/server/mcp.js" }
+  },
+  "bin": { "workspaces-mcp": "./dist/server/cli.js" },
+  "files": ["dist"],
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "docs": "tsx scripts/generate-docs.ts",
+    "mcp:stdio": "tsx src/server/cli.ts --transport stdio",
+    "mcp:http": "tsx src/server/cli.ts --transport http"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.0"
+  }
+}
