@@ -62,7 +62,22 @@ export async function decideOutcomeSuggestion(id: string, apply: boolean, opport
     if (result === "WON" || result === "LOST") {
       await db.opportunity.update({ where: { id: target }, data: { awardedTo: s.awardedTo ?? undefined } });
       await moveStage(target, result);
-    } else if (result === "NO_BID" || result === "CANCELLED") {
+    } else if (result === "NO_BID") {
+      // Record it as a real no-bid decision so bid/no-bid and no-bid reason reports count it.
+      const d = await db.opportunity.findUniqueOrThrow({ where: { id: target }, select: { decision: true, noBidReasons: true } });
+      if (d.decision !== "NO_BID") {
+        const now = new Date();
+        await db.opportunity.update({
+          where: { id: target },
+          data: {
+            decision: "NO_BID", decisionAt: now, decisionById: user.id, needsReReview: false, reReviewReason: null,
+            ...(d.noBidReasons.length ? {} : { noBidReasons: ["OTHER"], noBidOther: "From award mailbox notice" }),
+            ...(d.decision === "PURSUE" ? { reversedToNoBid: true, reversedAt: now } : {}),
+          },
+        });
+      }
+      await moveStage(target, "ARCHIVED");
+    } else if (result === "CANCELLED") {
       await moveStage(target, "ARCHIVED");
     } else throw new Error("Choose won or lost first");
     await audit({ actorId: user.id, action: "outcome.apply", entityType: "Opportunity", entityId: target, summary: `Applied ${result.toLowerCase()} from email "${s.subject.slice(0, 80)}"` });

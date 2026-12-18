@@ -37,6 +37,8 @@ export async function recordAmendment(opts: { parentId: string; ideasId: string;
 
   const parent = await db.opportunity.findUniqueOrThrow({ where: { id: opts.parentId }, include: { owners: true } });
   const locked = new Set(parent.lockedFields);
+  // An older amendment arriving late must not overwrite what a newer one already set.
+  const newer = await db.amendment.findFirst({ where: { opportunityId: parent.id, number: { gt: amendment } }, select: { id: true } });
   const changes: Record<string, { from: unknown; to: unknown; applied: boolean }> = {};
   const update: Record<string, unknown> = {};
   for (const f of AMENDABLE) {
@@ -46,7 +48,7 @@ export async function recordAmendment(opts: { parentId: string; ideasId: string;
     if (same(cur, next)) continue;
     // Encrypted text is recorded as changed without its contents.
     const secret = f === "description";
-    const applied = !locked.has(f);
+    const applied = !newer && !locked.has(f);
     changes[f] = { from: secret ? "(text)" : show(cur), to: secret ? "(text)" : show(next), applied };
     if (applied) update[f] = next;
   }

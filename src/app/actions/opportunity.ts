@@ -9,14 +9,15 @@ import { requireRole } from "@/lib/auth";
 import { audit, diff } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { parseDate, parseMoney } from "@/lib/import";
-import { STAGES } from "@/lib/stages";
+import { resolveStage, targetStage } from "@/lib/stages";
+import { getNoBidOptions, getPipeline } from "@/lib/pipeline";
 import { ingestDocument, removeDocument, UploadError } from "@/lib/documents";
 import { parseIdeasId } from "@/lib/ideas-id";
 import { findParent, recordAmendment } from "@/lib/amendments";
-import { isNoBidReason } from "@/lib/no-bid";
 import { notifyMembers } from "@/lib/notify";
 import { bumpCounter } from "@/lib/settings";
 import { queueBidFolders } from "@/lib/workflow-jobs";
+import { removeDriveCopies } from "@/lib/drive-sync";
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
 
@@ -99,10 +100,18 @@ export async function createOpportunity(_: ActionState, fd: FormData): Promise<A
       redirect(`/opportunities/${parent.id}?tab=amendments`);
     }
   }
+  // Parent not tracked yet: create it under its base number and record the amendment on it.
+  const { base, amendment } = parseIdeasId(d.ideasId);
+  const amendmentId = amendment ? d.ideasId : null;
+  if (amendmentId) {
+    d.ideasId = base;
+    if (await db.opportunity.findUnique({ where: { ideasId: base }, select: { id: true } })) return { error: `${base} is already in the dashboard.` };
+  }
   const created = await db.opportunity.create({
     data: { ...d, agencyId: await agencyId(agency), source: "MANUAL", triagedAt: new Date(), triagedById: user.id, stageChanges: { create: { toStage: "NEW", changedById: user.id } } },
   });
   await audit({ actorId: user.id, action: "opportunity.create", entityType: "Opportunity", entityId: created.id, summary: `Created ${d.ideasId}` });
+  if (amendmentId) await recordAmendment({ parentId: created.id, ideasId: amendmentId, userId: user.id, fields: {} });
   await queueIndex(created.id, user.id);
   redirect(`/opportunities/${created.id}`);
 }
@@ -128,32 +137,43 @@ export async function updateOpportunity(id: string, _: ActionState, fd: FormData
     where: { id },
     data: { ...plain, agencyId: await agencyId(agency), lockedFields: locked, ...(d.taskAccepted && !before.taskAccepted ? { taskAcceptedAt: new Date() } : {}) },
   });
-  if (d.containsCui && !before.containsCui) await db.embedding.deleteMany({ where: { opportunityId: id } });
+  let cuiNote = "";
+  if (d.containsCui && !before.containsCui) {
+    await db.embedding.deleteMany({ where: { opportunityId: id } });
+    const left = await removeDriveCopies({ opportunityId: id }, user.id);
+    if (left) cuiNote = ` ${left} Drive ${left === 1 ? "copy" : "copies"} could not be removed; delete ${left === 1 ? "it" : "them"} from the deal's Drive folder.`;
+  }
   // Encrypted fields are recorded as "changed" without their contents.
   const redacted = Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, ["description", "internalNotes", "bidStrategy", "competitors", "psmEmail", "incumbent"].includes(k) ? { from: "(redacted)", to: "(redacted)" } : v]));
   await audit({ actorId: user.id, action: "opportunity.update", entityType: "Opportunity", entityId: id, summary: `Edited ${Object.keys(changes).join(", ")}`, changes: redacted });
   await queueIndex(id, user.id);
   revalidatePath(`/opportunities/${id}`);
-  return { ok: true, message: "Saved" };
+  return { ok: true, message: `Saved.${cuiNote}` };
 }
 
-export async function moveStage(id: string, stage: Stage) {
+/** Moves a deal to a configured stage (by key) or to the first stage of a category (e.g. "WON"). */
+export async function moveStage(id: string, target: Stage | string) {
   const user = await requireRole("EDITOR");
-  if (!STAGES.includes(stage)) throw new Error("Bad stage");
-  const before = await db.opportunity.findUniqueOrThrow({ where: { id }, select: { stage: true, ideasId: true, submittedAt: true, lockedFields: true } });
-  if (before.stage === stage) return;
+  const list = await getPipeline();
+  const to = targetStage(list, target);
+  if (!to) throw new Error("Bad stage");
+  const before = await db.opportunity.findUniqueOrThrow({ where: { id }, select: { stage: true, stageKey: true, ideasId: true, submittedAt: true, lockedFields: true } });
+  const from = resolveStage(list, before.stage, before.stageKey);
+  if (from.key === to.key && before.stage === to.kind) return;
+  const stage = to.kind;
   const now = new Date();
   await db.opportunity.update({
     where: { id },
     data: {
       stage,
+      stageKey: to.key,
       submittedAt: stage === "SUBMITTED" && !before.submittedAt ? now : undefined,
-      decidedAt: stage === "WON" || stage === "LOST" ? now : undefined,
+      decidedAt: (stage === "WON" || stage === "LOST") && before.stage !== stage ? now : undefined,
       lockedFields: [...new Set([...before.lockedFields, "stage"])],
-      stageChanges: { create: { fromStage: before.stage, toStage: stage, changedById: user.id } },
+      stageChanges: { create: { fromStage: before.stage, toStage: stage, fromKey: from.key, toKey: to.key, changedById: user.id } },
     },
   });
-  await audit({ actorId: user.id, action: "opportunity.stage", entityType: "Opportunity", entityId: id, summary: `${before.ideasId}: ${before.stage} → ${stage}`, changes: { stage: { from: before.stage, to: stage } } });
+  await audit({ actorId: user.id, action: "opportunity.stage", entityType: "Opportunity", entityId: id, summary: `${before.ideasId}: ${from.label} → ${to.label}`, changes: { stage: { from: from.label, to: to.label } } });
   revalidatePath("/pipeline");
   revalidatePath(`/opportunities/${id}`);
 }
@@ -195,7 +215,8 @@ export async function saveScorecard(id: string, _: ActionState, fd: FormData): P
   if (!p.success) return { error: firstError(p.error) };
   const before = await db.opportunity.findUniqueOrThrow({ where: { id } });
   const decisionChanged = p.data.decision !== before.decision;
-  const reasons = fd.getAll("noBidReasons").map(String).filter(isNoBidReason);
+  const allowed = new Set([...(await getNoBidOptions()).filter((r) => r.active).map((r) => r.key), ...before.noBidReasons]);
+  const reasons = [...new Set(fd.getAll("noBidReasons").map(String).filter((r) => allowed.has(r)))];
   if (p.data.decision === "NO_BID") {
     if (!reasons.length) return { error: "Pick at least one no-bid reason." };
     if (reasons.includes("OTHER") && !p.data.noBidOther) return { error: "Say what the other reason is." };
@@ -273,7 +294,7 @@ export async function uploadDocuments(id: string, _: ActionState, fd: FormData):
   let saved = 0;
   for (const f of files) {
     try {
-      const r = await ingestDocument({ opportunityId: id, fileName: f.name, bytes: Buffer.from(await f.arrayBuffer()), userId: user.id });
+      const r = await ingestDocument({ opportunityId: id, fileName: f.name, bytes: Buffer.from(await f.arrayBuffer()), userId: user.id, cui: fd.get("cui") === "on" });
       if (!r.duplicate) saved++;
     } catch (e) {
       problems.push(`${f.name}: ${e instanceof UploadError ? e.message : "upload failed"}`);

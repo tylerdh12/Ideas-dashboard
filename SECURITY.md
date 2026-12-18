@@ -89,6 +89,7 @@ app then keeps it inside the dashboard's encrypted database.
 | Embeddings / search by meaning | Marking a deal or document CUI deletes its vectors, and indexing skips it (`src/lib/semantic.ts`). | Fixed |
 | Google Drive copies for Gemini | CUI documents and documents on CUI deals are never copied to Drive (`src/lib/drive-sync.ts`). | Fixed |
 | Google Sheet mirror | A CUI deal's title is replaced with a placeholder in the mirror. | Fixed |
+| A person sends CUI to AI by mistake | A CUI warning sits above the AI tools; they stay off until the person confirms "This deal has no CUI" on that visit, and the server refuses AI requests without the confirmation. An app-wide banner and the upload form's "Contains CUI" box remind people to mark CUI. | Mitigated |
 | A person forgets to mark it | The flag is on the deal form and on every document; the CUI filter lists marked deals. Marking is a human decision: the app can't detect CUI. | Ops |
 
 ## 7. Workspaces integrations

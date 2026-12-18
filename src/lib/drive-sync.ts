@@ -71,3 +71,28 @@ export async function syncDocument(documentId: string, userId: string) {
 }
 
 registerJob("drive.syncDoc", async (p) => syncDocument(String(p.documentId), String(p.userId)));
+
+/**
+ * Takes Drive copies down when documents become CUI, so Gemini in Workspace can no longer read them.
+ * Uses the acting user's Workspaces token. Without one, the copy is flagged for manual removal.
+ * Returns how many copies could not be removed.
+ */
+export async function removeDriveCopies(where: { documentId?: string; opportunityId?: string }, userId: string) {
+  const docs = await db.document.findMany({
+    where: { driveFileId: { not: null }, ...(where.documentId ? { id: where.documentId } : {}), ...(where.opportunityId ? { opportunityId: where.opportunityId } : {}) },
+    select: { id: true, driveFileId: true },
+  });
+  if (!docs.length) return 0;
+  const token = await workspacesToken(userId);
+  let left = 0;
+  for (const d of docs) {
+    let ok = false;
+    if (token) ok = await workspacesDrive.trash(token, d.driveFileId!).then(() => true, (e) => { console.error("drive trash failed", e); return false; });
+    if (ok) await db.document.update({ where: { id: d.id }, data: { driveFileId: null, driveUrl: null, driveError: "Marked CUI: removed from Drive" } });
+    else {
+      left++;
+      await db.document.update({ where: { id: d.id }, data: { driveError: "Marked CUI: Drive copy still exists. Remove it from the deal's Drive folder." } });
+    }
+  }
+  return left;
+}

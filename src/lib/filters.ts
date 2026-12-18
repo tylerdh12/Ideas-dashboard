@@ -1,6 +1,6 @@
 import { addDays, startOfDay } from "date-fns";
 import type { Stage } from "@/generated/prisma/enums";
-import { STAGE_GROUPS, isStage } from "./stages";
+import { STAGE_GROUPS } from "./stages";
 
 export type Filters = {
   q?: string;
@@ -30,9 +30,9 @@ export function parseFilters(sp: SearchParams): Filters {
   };
 }
 
+/** Stage categories for a group filter (active, open, ...). A single stage is matched by its key instead. */
 export function stagesFor(stage?: string): Stage[] | undefined {
   if (!stage) return undefined;
-  if (isStage(stage)) return [stage];
   return STAGE_GROUPS[stage]?.stages;
 }
 
@@ -43,6 +43,8 @@ export type OppLike = {
   agencyId: string | null;
   agencyName: string | null;
   stage: Stage;
+  /** Configured stage key; filters by a single stage match on this */
+  stageKey?: string;
   dueDate: Date | null;
   owners: { id: string; name: string }[];
   ownerRaw: string | null;
@@ -72,6 +74,7 @@ export function applyFilters<T extends OppLike>(rows: T[], f: Filters, now = new
   const today = startOfDay(now);
   return rows.filter((o) => {
     if (stages && !stages.includes(o.stage)) return false;
+    if (f.stage && !stages && (o.stageKey ?? o.stage) !== f.stage) return false;
     if (f.agency && o.agencyId !== f.agency) return false;
     if (f.owner === "unassigned" && o.owners.length > 0) return false;
     if (f.owner && f.owner !== "unassigned" && !o.owners.some((m) => m.id === f.owner)) return false;

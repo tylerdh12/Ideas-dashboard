@@ -21,3 +21,21 @@ export function classifyOutcome(subject: string, text: string, ourNames: string[
   } else if (/\bselected for award\b|\bcongratulations\b|\bnotice of award\b/.test(t)) result = "AWARD_UNKNOWN";
   return { ideasId, result, awardedTo };
 }
+
+/**
+ * Splits a Gmail query into one-day windows when the whole range hits the search cap, so no notice is
+ * missed on a busy fortnight. The query's newer_than:Nd sets the range (14 days if absent).
+ */
+export function dayWindows(query: string, now = new Date()) {
+  const m = query.match(/\bnewer_than:(\d+)d\b/);
+  const days = m ? Number(m[1]) : 14;
+  const rest = query.replace(/\bnewer_than:\d+[dmy]\b/g, "").replace(/\s+/g, " ").trim();
+  const fmt = (d: Date) => `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, "0")}/${String(d.getUTCDate()).padStart(2, "0")}`;
+  const out: string[] = [];
+  for (let i = 0; i <= days; i++) {
+    const from = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i));
+    const to = new Date(+from + 86_400_000);
+    out.push(`after:${fmt(from)} before:${fmt(to)} ${rest}`.trim());
+  }
+  return out;
+}

@@ -46,6 +46,8 @@ Checks: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`.
 
 ## Production
 
+**N&T Workspaces:** follow [docs/WORKSPACES-DEPLOY.md](docs/WORKSPACES-DEPLOY.md). It builds from source on the platform and uses the strategic-pursuits database (schemas `ideas_dev` and `ideas_prod`).
+
 Production deploys from `main` only, and development from `dev`. Changes reach `main` through a pull request from `dev`. See [docs/DEPLOY.md](docs/DEPLOY.md).
 
 

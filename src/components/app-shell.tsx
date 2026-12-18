@@ -1,13 +1,13 @@
 "use client";
 
+import { CuiBanner } from "./cui-banner";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Activity, BarChart3, ClipboardList, Database, KanbanSquare, LayoutDashboard, List, LogOut, Moon,
-  Bell, BellDot, Menu, CheckSquare, Eye, MailCheck, SlidersHorizontal, HardDrive, Inbox, PanelLeft, Search, ShieldCheck, Sparkles, Sun, Target, Trophy, Users,
-} from "lucide-react";
+  Bell, BellDot, Menu, CheckSquare, Eye, MailCheck, SlidersHorizontal, HardDrive, Inbox, PanelLeft, Search, ShieldCheck, Sparkles, Sun, Target, Trophy, Users, Columns3 } from "lucide-react";
 import { cn } from "@/lib/format";
 import { CommandPalette } from "./command-palette";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "./ui/sheet";
@@ -42,6 +42,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
       { href: "/admin/import", label: "Data Import", icon: <Database size={16} />, min: "ADMIN" },
       { href: "/admin/team", label: "Team & Owners", icon: <Users size={16} />, min: "ADMIN" },
       { href: "/admin/users", label: "Users & Access", icon: <ShieldCheck size={16} />, min: "ADMIN" },
+      { href: "/admin/stages", label: "Stages & reasons", icon: <Columns3 size={16} />, min: "ADMIN" },
       { href: "/admin/settings", label: "Alert rules & emails", icon: <SlidersHorizontal size={16} />, min: "ADMIN" },
       { href: "/admin/outcomes", label: "Outcome inbox", icon: <MailCheck size={16} />, min: "ADMIN" },
       { href: "/admin/storage", label: "Storage & Jobs", icon: <HardDrive size={16} />, min: "ADMIN" },
@@ -183,6 +184,7 @@ export function AppShell({
             <Sun size={16} className="hidden dark:block" /><Moon size={16} className="dark:hidden" />
           </button>
         </header>
+        <CuiBanner />
         <main className="mx-auto w-full max-w-[1600px] flex-1 p-6">{children}</main>
       </div>
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>

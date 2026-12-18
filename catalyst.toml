@@ -1,0 +1,8 @@
+# N&T Workspaces "Manage & Deploy" settings for this app.
+# Step-by-step guide, and every environment variable: docs/WORKSPACES-DEPLOY.md
+#
+# The platform builds this app from source in the Verizon build (Git Deploy from GitLab).
+# Build:  npm install   ->  npm run build
+# Start:  npm start      (applies migrations to DB_SCHEMA, starts the web server on $PORT,
+#                         and runs the background jobs and schedule in the same container)
+framework = "Next.js"

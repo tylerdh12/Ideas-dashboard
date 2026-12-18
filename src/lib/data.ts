@@ -2,10 +2,13 @@ import "server-only";
 import { db } from "./db";
 import { applyFilters, type Filters } from "./filters";
 import { toNum } from "./format";
+import { getPipeline } from "./pipeline";
+import { resolveStage } from "./stages";
 
 export type Opp = Awaited<ReturnType<typeof loadAllOpportunities>>[number];
 
 export async function loadAllOpportunities() {
+  const pipeline = await getPipeline();
   const rows = await db.opportunity.findMany({
     include: {
       agency: true,
@@ -25,6 +28,9 @@ export async function loadAllOpportunities() {
     agencyName: r.agency?.name ?? null,
     contractingOffice: r.contractingOffice,
     stage: r.stage,
+    /** The configured stage the deal is in (label, color, key) */
+    pstage: resolveStage(pipeline, r.stage, r.stageKey),
+    stageKey: resolveStage(pipeline, r.stage, r.stageKey).key,
     value: toNum(r.estimatedValue),
     dueDate: r.dueDate,
     closeDate: r.closeDate,
@@ -80,13 +86,14 @@ export async function loadOpportunities(filters: Filters) {
 }
 
 export async function loadFilterOptions() {
-  const [members, agencies, accountRows, lastSync] = await Promise.all([
+  const [members, agencies, accountRows, lastSync, stages] = await Promise.all([
     db.teamMember.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.agency.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.opportunity.findMany({ where: { account: { not: null } }, distinct: ["account"], select: { account: true }, orderBy: { account: "asc" } }),
     db.syncRun.findFirst({ where: { dryRun: false, finishedAt: { not: null } }, orderBy: { finishedAt: "desc" } }),
+    getPipeline(),
   ]);
-  return { members, agencies, accounts: accountRows.map((a) => a.account!).filter(Boolean), lastSyncAt: lastSync?.finishedAt ?? null };
+  return { members, agencies, accounts: accountRows.map((a) => a.account!).filter(Boolean), lastSyncAt: lastSync?.finishedAt ?? null, stages };
 }
 
 /** Everything a filtered dashboard page needs, in one call. */

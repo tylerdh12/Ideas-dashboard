@@ -15,7 +15,7 @@ export type AiKind = z.infer<typeof Kind>;
  * Runs one AI task on a deal with the signed-in user's own model and key. Only the fields listed
  * here are sent; contacts (PSM email) are never sent to a model.
  */
-export async function runAi(opportunityId: string, kind: AiKind): Promise<{ ok: true; kind: AiKind; result: unknown } | { ok: false; error: string }> {
+export async function runAi(opportunityId: string, kind: AiKind, confirmedNoCui = false): Promise<{ ok: true; kind: AiKind; result: unknown } | { ok: false; error: string }> {
   const user = await requireRole("EDITOR");
   if (!aiEnabled) return { ok: false, error: "AI features are turned off" };
   const k = Kind.parse(kind);
@@ -23,6 +23,8 @@ export async function runAi(opportunityId: string, kind: AiKind): Promise<{ ok: 
   const d = await db.opportunity.findUniqueOrThrow({ where: { id: opportunityId }, include: { agency: true, notes: { orderBy: { createdAt: "desc" }, take: 10 } } });
   // CUI never goes to a model (Tyler to the team, Dec 1).
   if (d.containsCui) return { ok: false, error: "This deal is marked as containing CUI, so AI features are off for it." };
+  // The person confirms, each session, that what they are about to send has no CUI (Tyler, Dec 18: warn people about CUI).
+  if (!confirmedNoCui) return { ok: false, error: "Confirm this deal has no CUI before using AI." };
   const deal = dealBlock({
     ideasId: d.ideasId, title: d.title, agency: d.agency?.name, contractingOffice: d.contractingOffice, description: d.description,
     estimatedValue: d.estimatedValue == null ? "unknown" : Number(d.estimatedValue), dueDate: d.dueDate?.toISOString().slice(0, 10),
@@ -50,7 +52,7 @@ export async function runAi(opportunityId: string, kind: AiKind): Promise<{ ok: 
       result = await details(p, deal, team);
     } else if (k === "risks") result = await risks(p, deal);
     else result = await outline(p, deal);
-    await audit({ actorId: user.id, action: `ai.${k}`, entityType: "Opportunity", entityId: d.id, summary: `Ran AI ${k}` });
+    await audit({ actorId: user.id, action: `ai.${k}`, entityType: "Opportunity", entityId: d.id, summary: `Ran AI ${k} (confirmed no CUI)` });
     return { ok: true, kind: k, result };
   } catch (e) {
     if (e instanceof AiError) return { ok: false, error: e.message };

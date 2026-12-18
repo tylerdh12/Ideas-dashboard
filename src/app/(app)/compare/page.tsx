@@ -50,7 +50,7 @@ export default async function Compare({ searchParams }: PageProps<"/compare">) {
   const rates = deals.map((d) => agencyRate(d.agencyId));
 
   const rows: Row[] = [
-    { label: "Stage", cells: deals.map((d) => <StageBadge key={d.id} stage={d.stage} />) },
+    { label: "Stage", cells: deals.map((d) => <StageBadge key={d.id} stage={d.pstage} />) },
     { label: "Agency", cells: deals.map((d) => d.agencyName ?? "—") },
     { label: "Estimated value", cells: values.map((v) => money(v)), best: nums(values) },
     { label: "Response due", cells: deals.map((d) => date(d.dueDate)) },

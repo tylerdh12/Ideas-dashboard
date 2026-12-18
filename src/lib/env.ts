@@ -1,5 +1,9 @@
 import "server-only";
 import { z } from "zod";
+import { BUILD_PLACEHOLDER_URL, ensureDatabaseUrl } from "./db-url";
+
+// On N&T Workspaces the database arrives as an injected CATALYST_CRED_* credential, not DATABASE_URL.
+ensureDatabaseUrl();
 
 const building = process.env.NEXT_PHASE === "phase-production-build";
 
@@ -102,7 +106,7 @@ const schema = z
       ctx.addIssue({ code: "custom", path: ["APP_ENCRYPTION_KEY"], message: "APP_ENCRYPTION_KEY is required for local encryption" });
     if (prodLike && e.FIELD_ENCRYPTION === "off")
       ctx.addIssue({ code: "custom", path: ["FIELD_ENCRYPTION"], message: "Field encryption cannot be off in staging/production" });
-    if (prodLike && !/sslmode=(require|verify-ca|verify-full)/.test(e.DATABASE_URL) && process.env.DB_ALLOW_NO_TLS !== "true")
+    if (prodLike && !/sslmode=(require|verify-ca|verify-full|no-verify)/.test(e.DATABASE_URL) && process.env.DB_ALLOW_NO_TLS !== "true")
       ctx.addIssue({ code: "custom", path: ["DATABASE_URL"], message: "Production DATABASE_URL must use TLS (sslmode=verify-full recommended)" });
     if (e.AUTH_WORKSPACES === "true" && !e.WORKSPACES_ACTIONS_URL)
       ctx.addIssue({ code: "custom", path: ["AUTH_WORKSPACES"], message: "Workspaces sign-in needs WORKSPACES_ACTIONS_URL" });
@@ -126,7 +130,7 @@ const schema = z
       ctx.addIssue({ code: "custom", path: ["MALWARE_SCAN"], message: "Turn on MALWARE_SCAN=clamav in staging/production" });
   });
 
-export const env = schema.parse(building ? { DATABASE_URL: "postgresql://build:build@localhost:5432/build", ...process.env } : process.env);
+export const env = schema.parse(building ? { DATABASE_URL: BUILD_PLACEHOLDER_URL, ...process.env } : process.env);
 export const devLoginEnabled = env.AUTH_DEV_LOGIN === "true" && env.NODE_ENV !== "production";
 
 export const workspacesLoginEnabled = env.AUTH_WORKSPACES === "true" && !!env.WORKSPACES_ACTIONS_URL;

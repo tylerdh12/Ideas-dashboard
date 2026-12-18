@@ -10,6 +10,6 @@ export default defineConfig({
   },
   datasource: {
     // DATABASE_URL + DB_SCHEMA (dev / prod / …) so migrations land in the right schema
-    url: databaseUrl(),
+    url: databaseUrl({ forMigrations: true }),
   },
 });

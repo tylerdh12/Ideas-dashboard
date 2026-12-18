@@ -30,6 +30,10 @@ Recommended: a `_standard-us` Gemini variant (for example `gemini-3.5-flash_stan
 A deal or document marked CUI is never sent to any model, embedded, or copied to Drive for Gemini.
 See SECURITY.md, "Controlled Unclassified Information".
 
+Before any AI task runs on a deal, the person sees a CUI warning and must tick "This deal has no
+CUI". The server refuses the request without that confirmation (`runAi(..., confirmedNoCui)`), and
+the audit entry records it. The command menu's "Ask the pipeline" box warns not to type CUI.
+
 ## What is sent to a model
 
 Only the deal fields needed for the task (title, agency, office, description, value, dates, set-aside, vehicle, incumbent, competitors, strategy, recent notes). Contact emails are never sent. Model output is validated against a schema and shown as a suggestion; scores are never saved without a person entering them.

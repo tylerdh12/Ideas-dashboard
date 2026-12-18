@@ -21,7 +21,7 @@ export default async function Risk({ searchParams }: PageProps<"/risk">) {
   return (
     <>
       <PageHeader title="Risk & value" description="A plain, rule-based risk score built only from real fields. Every flag lists its reasons; nothing is guessed." />
-      <FilterBar members={options.members} agencies={options.agencies} accounts={options.accounts} count={rows.length} total={all.length} />
+      <FilterBar members={options.members} agencies={options.agencies} accounts={options.accounts} stages={options.stages} count={rows.length} total={all.length} />
       {!open.length ? <Card><Empty title="No open deals match these filters" /></Card> : (
         <div className="space-y-4">
           <Card>
@@ -40,7 +40,7 @@ export default async function Risk({ searchParams }: PageProps<"/risk">) {
                 {open.slice(0, 200).map(({ r, risk }) => (
                   <tr key={r.id} className="border-b border-border last:border-0">
                     <td className="px-4 py-2"><Link className="hover:underline" href={`/opportunities/${r.id}`}>{r.title}</Link><div className="text-xs text-muted-foreground">{r.agencyName ?? "No agency"}</div></td>
-                    <td className="px-4 py-2"><StageBadge stage={r.stage} /></td>
+                    <td className="px-4 py-2"><StageBadge stage={r.pstage} /></td>
                     <td className="px-4 py-2"><span className={cn("rounded px-1.5 py-0.5 text-xs font-medium", risk.level === "High" ? "bg-red-500/15 text-red-700 dark:text-red-300" : risk.level === "Medium" ? "bg-amber-500/15 text-amber-700 dark:text-amber-300" : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300")}>{risk.level} · {risk.score}</span></td>
                     <td className="px-4 py-2 text-muted-foreground">{risk.reasons.map((x) => x.label).join(", ") || "None"}</td>
                     <td className="px-4 py-2 tabular">{money(r.value, { compact: true })}</td>

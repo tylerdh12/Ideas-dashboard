@@ -68,22 +68,6 @@ enum SolicitationPhase {
 }
 
 /// Carrie's list (Nov 10). Labels live in src/lib/no-bid.ts.
-enum NoBidReason {
-  OFF_NET_UNAVAILABLE
-  PHYSICAL_DIVERSITY
-  SMALL_BUSINESS_SET_ASIDE
-  COMPRESSED_SCHEDULE
-  INVOICING_TERMS
-  G_INVOICING
-  BELOW_MINIMUM
-  LOW_PWIN
-  RESELLER_DISADVANTAGE
-  PRODUCT_NOT_SUPPORTED
-  OCONUS
-  RESOURCE_CAPACITY
-  OTHER
-}
-
 enum SalesAck {
   NOT_SENT
   PENDING
@@ -291,7 +275,10 @@ model Opportunity {
   agencyId          String?
   agency            Agency?      @relation(fields: [agencyId], references: [id])
   contractingOffice String?
+  /// Category of the stage; reports and alerts run on this
   stage             Stage        @default(NEW)
+  /// The admin-configured stage the deal is in (Setting "pipelineStages"); null = first stage of its category
+  stageKey          String?
   /// null means "not estimated yet", which is different from $0
   estimatedValue    Decimal?     @db.Decimal(14, 2)
   /// Response due date from IDEAS
@@ -374,7 +361,7 @@ model Opportunity {
   locationState       String?
   locationNeedsReview Boolean            @default(false)
   /// Carrie's standard no-bid reasons (agreed Nov 10), plus free text for "Other"
-  noBidReasons        NoBidReason[]      @default([])
+  noBidReasons        String[]           @default([])
   noBidOther          String?
   /// The decision went from Pursue to No bid after work had started
   reversedToNoBid     Boolean            @default(false)
@@ -427,6 +414,9 @@ model StageChange {
   opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
   fromStage     Stage?
   toStage       Stage
+  /// Configured stage keys at the time (labels can change later)
+  fromKey       String?
+  toKey         String?
   changedById   String?
   changedBy     User?       @relation(fields: [changedById], references: [id])
   changedAt     DateTime    @default(now())

@@ -3,6 +3,60 @@
 All notable changes to the IDEAS Dashboard. Versions follow [semantic versioning](https://semver.org).
 Production runs releases cut from `main` (see [docs/DEPLOY.md](docs/DEPLOY.md)).
 
+## [1.2.0] - 2026-12-18
+
+Runs on N&T Workspaces Manage & Deploy, built from source in the Verizon build. See
+[docs/WORKSPACES-DEPLOY.md](docs/WORKSPACES-DEPLOY.md).
+
+### Added
+- `catalyst.toml` (framework Next.js). `npm install`, `npm run build`, `npm start` is the whole build and start.
+- `npm start` runs everything in one container: checks settings, applies migrations to `DB_SCHEMA`, creates the
+  first admin (`BOOTSTRAP_ADMIN_EMAIL`), loads fake data on dev (`SEED_DEMO_DATA`), starts the web server on `PORT`,
+  and runs background jobs and the schedule (digest, Sheet reconcile, outcome mailbox) with no cron.
+- Database from an injected credential: `DATABASE_CREDENTIAL=STRATEGIC_PURSUITS` reads
+  `CATALYST_CRED_STRATEGIC_PURSUITS` as a URL, JSON, key=value pairs or split variables. `DB_SSLMODE` (default `require`).
+- Shared-database guard: refuses the `public` schema and any schema holding another app's tables or migrations.
+- npm support: `package-lock.json`, `.npmrc`, and the `effect` security override for npm.
+
+### Changed
+- `npm start` is now the full platform start; `start:web` is the bare web server.
+- Dockerfile: base image is a build argument (`NODE_IMAGE`) for internal mirrors; new last stage `platform`.
+- GitHub Actions and GHCR are optional; nothing in the deploy path needs them.
+
+## [1.1.0] - 2026-12-18
+
+Includes the fixes prepared as 1.0.1, which was not published on its own.
+
+### Added
+- **Configurable stages.** Admins add, rename, recolor, reorder and remove pipeline stages on
+  Admin > Stages & reasons. Each stage counts as one of the nine categories, so reports, alerts and
+  win rate keep working. Removing a stage moves its deals to a stage the admin picks, with history.
+- **Editable no-bid reasons.** Admins rename, add, reorder and retire reasons. Retired reasons stay on
+  old deals and in reports.
+- **CUI warnings.** A daily banner on every page, a warning above the AI tools that must be confirmed
+  ("This deal has no CUI") before AI runs (enforced on the server too), a "Contains CUI" box on upload,
+  and a reminder in the command menu's AI question box.
+
+### Changed
+- Pipeline board, filters, stage badges, owner coverage, the "Deals by stage" chart, CSV export
+  (new "Stage category" column) and the Sheet mirror use the configured stages.
+- Migration `20261218200000_configurable_stages`: adds `stageKey` to deals and stage history, and
+  stores no-bid reasons as text.
+
+### Fixed
+- Marking a document or a whole deal as CUI now trashes its existing Google Drive copies (with the
+  acting user's Workspaces token) so Gemini in Workspace can no longer read them. Copies that can't be
+  removed are flagged on the document for manual removal.
+- Applying a "no bid" notice from the outcome inbox now records a real no-bid decision (reason
+  "Other: From award mailbox notice", decision date, reversal flag if the deal was Pursue) instead of
+  only archiving the deal.
+- An older amendment captured after a newer one is recorded but no longer overwrites the newer values.
+- Creating or importing an amendment whose parent isn't tracked yet creates the parent under its base
+  number and records the amendment on it, as browser capture already did.
+- The outcome mailbox scan no longer stops at 100 messages: when the search is full it re-runs one
+  day at a time.
+- Applying AI intake details locks those fields so tracker syncs and amendments don't overwrite them.
+
 ## [1.0.0] - 2026-12-18
 
 First release of the rebuilt IDEAS Dashboard, replacing the Apps Script web app. Development data is

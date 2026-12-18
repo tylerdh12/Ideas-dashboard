@@ -3,12 +3,11 @@
 import { useOptimistic, useTransition } from "react";
 import Link from "next/link";
 import { DndContext, PointerSensor, KeyboardSensor, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import type { Stage } from "@/generated/prisma/enums";
 import { moveStage } from "@/app/actions/opportunity";
-import { STAGE_META } from "@/lib/stages";
+import type { PipelineStage } from "@/lib/stages";
 import { cn } from "@/lib/format";
 
-export type Card = { id: string; ideasId: string; title: string; stage: Stage; value: string; due: string; dueTone?: "danger" | "warn"; owners: string };
+export type Card = { id: string; ideasId: string; title: string; stage: string; value: string; due: string; dueTone?: "danger" | "warn"; owners: string };
 
 function DealCard({ c, disabled }: { c: Card; disabled: boolean }) {
   const { attributes, listeners, setNodeRef, transform, isDragging } = useDraggable({ id: c.id, disabled });
@@ -27,13 +26,13 @@ function DealCard({ c, disabled }: { c: Card; disabled: boolean }) {
   );
 }
 
-function Column({ stage, cards, disabled, total }: { stage: Stage; cards: Card[]; disabled: boolean; total: string }) {
-  const { setNodeRef, isOver } = useDroppable({ id: stage });
+function Column({ stage, cards, disabled, total }: { stage: PipelineStage; cards: Card[]; disabled: boolean; total: string }) {
+  const { setNodeRef, isOver } = useDroppable({ id: stage.key });
   return (
     <div ref={setNodeRef} className={cn("flex w-72 shrink-0 flex-col rounded-xl border border-border bg-muted/40", isOver && "ring-2 ring-primary")}>
       <div className="flex items-center gap-2 px-3 py-2.5">
-        <span className={cn("size-2 rounded-full", STAGE_META[stage].dot)} />
-        <span className="font-medium">{STAGE_META[stage].label}</span>
+        <span className="size-2 rounded-full" style={{ background: stage.color }} />
+        <span className="font-medium">{stage.label}</span>
         <span className="text-xs text-muted-foreground">{cards.length}</span>
         <span className="ml-auto text-xs text-muted-foreground tabular">{total}</span>
       </div>
@@ -45,12 +44,12 @@ function Column({ stage, cards, disabled, total }: { stage: Stage; cards: Card[]
   );
 }
 
-export function Kanban({ stages, cards, totals, canEdit }: { stages: Stage[]; cards: Card[]; totals: Record<string, string>; canEdit: boolean }) {
+export function Kanban({ stages, cards, totals, canEdit }: { stages: PipelineStage[]; cards: Card[]; totals: Record<string, string>; canEdit: boolean }) {
   const [, start] = useTransition();
-  const [optimistic, move] = useOptimistic(cards, (state, m: { id: string; stage: Stage }) => state.map((c) => (c.id === m.id ? { ...c, stage: m.stage } : c)));
+  const [optimistic, move] = useOptimistic(cards, (state, m: { id: string; stage: string }) => state.map((c) => (c.id === m.id ? { ...c, stage: m.stage } : c)));
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 6 } }), useSensor(KeyboardSensor));
   const onDragEnd = (e: DragEndEvent) => {
-    const to = e.over?.id as Stage | undefined;
+    const to = e.over?.id as string | undefined;
     const card = optimistic.find((c) => c.id === e.active.id);
     if (!to || !card || card.stage === to) return;
     start(async () => { move({ id: card.id, stage: to }); await moveStage(card.id, to); });
@@ -58,7 +57,7 @@ export function Kanban({ stages, cards, totals, canEdit }: { stages: Stage[]; ca
   return (
     <DndContext id="pipeline-board" sensors={sensors} onDragEnd={onDragEnd}>
       <div className="flex gap-3 overflow-x-auto pb-4">
-        {stages.map((s) => <Column key={s} stage={s} cards={optimistic.filter((c) => c.stage === s)} disabled={!canEdit} total={totals[s] ?? ""} />)}
+        {stages.map((s) => <Column key={s.key} stage={s} cards={optimistic.filter((c) => c.stage === s.key)} disabled={!canEdit} total={totals[s.key] ?? ""} />)}
       </div>
     </DndContext>
   );

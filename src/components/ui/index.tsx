@@ -7,7 +7,7 @@ import Link from "next/link";
 import type { ComponentProps, ReactNode } from "react";
 import type { Stage } from "@/generated/prisma/enums";
 import { cn } from "@/lib/utils";
-import { STAGE_META } from "@/lib/stages";
+import { STAGE_META, type PipelineStage } from "@/lib/stages";
 import { Badge as UiBadge } from "./badge";
 import { Button as UiButton, buttonVariants } from "./button";
 import { Card as UiCard } from "./card";
@@ -60,11 +60,12 @@ export function Badge({ className, ...p }: ComponentProps<"span">) {
   return <UiBadge variant="outline" className={className} {...p} />;
 }
 
-export function StageBadge({ stage }: { stage: Stage }) {
-  const m = STAGE_META[stage];
+/** Shows a configured stage (label and color an admin chose), or a stage category. */
+export function StageBadge({ stage }: { stage: Stage | PipelineStage }) {
+  const m = typeof stage === "string" ? STAGE_META[stage] : stage;
   return (
     <Badge>
-      <span className={cn("size-1.5 rounded-full", m.dot)} aria-hidden />
+      <span className="size-1.5 rounded-full" style={{ background: m.color }} aria-hidden />
       {m.label}
     </Badge>
   );

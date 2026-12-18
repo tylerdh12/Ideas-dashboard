@@ -4,12 +4,14 @@
  */
 import { addDays, differenceInCalendarDays, format, startOfDay, startOfMonth, startOfWeek, subDays, subMonths, subWeeks } from "date-fns";
 import type { Stage } from "@/generated/prisma/enums";
-import { ACTIVE_STAGES, OPEN_STAGES, PURSUIT_STAGES, STAGES } from "./stages";
+import { ACTIVE_STAGES, OPEN_STAGES, PURSUIT_STAGES, STAGES, type PipelineStage } from "./stages";
 
 export type MetricOpp = {
   id: string;
   title: string;
   stage: Stage;
+  /** Configured stage, when loaded */
+  pstage?: PipelineStage;
   value: number | null;
   dueDate: Date | null;
   createdAt: Date;
@@ -82,6 +84,8 @@ export type OwnerRow = {
   name: string;
   capacity: number | null;
   stages: Record<Stage, number>;
+  /** Count per configured stage key */
+  byKey: Record<string, number>;
   active: number;
   value: number;
   valueKnown: number;
@@ -99,13 +103,15 @@ export function coverageByOwner(
   const blank = (): Record<Stage, number> => Object.fromEntries(STAGES.map((s) => [s, 0])) as Record<Stage, number>;
   const map = new Map<string, OwnerRow>();
   for (const m of members)
-    map.set(m.id, { id: m.id, name: m.name, capacity: m.capacity, stages: blank(), active: 0, value: 0, valueKnown: 0, due14: 0, overdue: 0, nextDue: null });
-  const unassigned: OwnerRow = { id: "unassigned", name: "Unassigned", capacity: null, stages: blank(), active: 0, value: 0, valueKnown: 0, due14: 0, overdue: 0, nextDue: null };
+    map.set(m.id, { id: m.id, name: m.name, capacity: m.capacity, stages: blank(), byKey: {}, active: 0, value: 0, valueKnown: 0, due14: 0, overdue: 0, nextDue: null });
+  const unassigned: OwnerRow = { id: "unassigned", name: "Unassigned", capacity: null, stages: blank(), byKey: {}, active: 0, value: 0, valueKnown: 0, due14: 0, overdue: 0, nextDue: null };
 
   for (const r of rows) {
     const targets = r.owners.length ? r.owners.map((o) => map.get(o.id)).filter(Boolean) as OwnerRow[] : [unassigned];
     for (const t of targets) {
       t.stages[r.stage]++;
+      const k = r.pstage?.key ?? r.stage;
+      t.byKey[k] = (t.byKey[k] ?? 0) + 1;
       const isActive = inStages(r, ACTIVE_STAGES);
       if (isActive) t.active++;
       if (inStages(r, OPEN_STAGES) && r.value !== null) { t.value += r.value; t.valueKnown++; }
