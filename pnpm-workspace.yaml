@@ -1,3 +1,6 @@
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+overrides:
+  # GHSA-7589-6fvf-x4pw: effect <=3.22.0 (pulled in by @prisma/config)
+  effect: ^3.22.6
