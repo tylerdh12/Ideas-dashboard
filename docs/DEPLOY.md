@@ -1,5 +1,7 @@
 # Deploying
 
+> **N&T Workspaces:** use [WORKSPACES-DEPLOY.md](WORKSPACES-DEPLOY.md). It builds from source on Verizon GitLab with one container per app; the GitHub images and three-container layout below are only for other hosts.
+
 **Production runs only releases cut from `main`. Development runs what is on `dev`.** No other
 branch is ever deployed.
 

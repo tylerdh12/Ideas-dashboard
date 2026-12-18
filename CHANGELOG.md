@@ -3,6 +3,26 @@
 All notable changes to the IDEAS Dashboard. Versions follow [semantic versioning](https://semver.org).
 Production runs releases cut from `main` (see [docs/DEPLOY.md](docs/DEPLOY.md)).
 
+## [1.2.0] - 2026-12-18
+
+Runs on N&T Workspaces Manage & Deploy, built from source in the Verizon build. See
+[docs/WORKSPACES-DEPLOY.md](docs/WORKSPACES-DEPLOY.md).
+
+### Added
+- `catalyst.toml` (framework Next.js). `npm install`, `npm run build`, `npm start` is the whole build and start.
+- `npm start` runs everything in one container: checks settings, applies migrations to `DB_SCHEMA`, creates the
+  first admin (`BOOTSTRAP_ADMIN_EMAIL`), loads fake data on dev (`SEED_DEMO_DATA`), starts the web server on `PORT`,
+  and runs background jobs and the schedule (digest, Sheet reconcile, outcome mailbox) with no cron.
+- Database from an injected credential: `DATABASE_CREDENTIAL=STRATEGIC_PURSUITS` reads
+  `CATALYST_CRED_STRATEGIC_PURSUITS` as a URL, JSON, key=value pairs or split variables. `DB_SSLMODE` (default `require`).
+- Shared-database guard: refuses the `public` schema and any schema holding another app's tables or migrations.
+- npm support: `package-lock.json`, `.npmrc`, and the `effect` security override for npm.
+
+### Changed
+- `npm start` is now the full platform start; `start:web` is the bare web server.
+- Dockerfile: base image is a build argument (`NODE_IMAGE`) for internal mirrors; new last stage `platform`.
+- GitHub Actions and GHCR are optional; nothing in the deploy path needs them.
+
 ## [1.1.0] - 2026-12-18
 
 Includes the fixes prepared as 1.0.1, which was not published on its own.
