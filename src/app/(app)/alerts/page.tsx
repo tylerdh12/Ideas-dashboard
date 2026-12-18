@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getAlertRules } from "@/lib/settings";
 import { AlertTriangle, Info } from "lucide-react";
 import { Card, Empty, PageHeader } from "@/components/ui";
 import { requirePageRole } from "@/lib/auth";
@@ -20,7 +21,7 @@ export default async function Alerts({ searchParams }: PageProps<"/alerts">) {
   const me = await db.user.findUnique({ where: { id: user.id }, select: { teamMemberId: true } });
   const mineOnly = sp.mine === "1" && me?.teamMemberId;
   const mine = new Set(rows.filter((r) => r.owners.some((o) => o.id === me?.teamMemberId)).map((r) => r.id));
-  const alerts = buildAlerts(rows, coverageByOwner(rows, members)).filter((a) => !mineOnly || (a.dealId && mine.has(a.dealId)));
+  const alerts = buildAlerts(rows, coverageByOwner(rows, members), new Date(), await getAlertRules()).filter((a) => !mineOnly || (a.dealId && mine.has(a.dealId)));
   const groups = [
     { key: "danger", title: "Urgent" },
     { key: "warn", title: "Needs attention" },
@@ -37,7 +38,7 @@ export default async function Alerts({ searchParams }: PageProps<"/alerts">) {
             if (!list.length) return null;
             return (
               <Card key={g.key}>
-                <div className="px-5 pt-4 pb-2 font-semibold">{g.title} <span className="text-fg-muted">({list.length})</span></div>
+                <div className="px-5 pt-4 pb-2 font-semibold">{g.title} <span className="text-muted-foreground">({list.length})</span></div>
                 <ul className="px-3 pb-3">
                   {list.map((a) => (
                     <li key={a.key}>

@@ -3,15 +3,16 @@
 import { useState, useTransition } from "react";
 import { triage } from "@/app/actions/opportunity";
 import { Button, inputCls } from "@/components/ui";
+import { cn } from "@/lib/utils";
 
 export function TriageButtons({ id, members, suggested }: { id: string; members: { id: string; name: string }[]; suggested?: string }) {
   const [owner, setOwner] = useState(suggested ?? "");
   const [pending, start] = useTransition();
   const [done, setDone] = useState<string | null>(null);
-  if (done) return <span className="text-xs text-fg-muted">{done}</span>;
+  if (done) return <span className="text-xs text-muted-foreground">{done}</span>;
   return (
     <div className="flex flex-wrap items-center justify-end gap-2">
-      <select className={`${inputCls} h-7 w-40 text-xs`} value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Owner">
+      <select className={cn(inputCls, "h-7 w-40 text-xs")} value={owner} onChange={(e) => setOwner(e.target.value)} aria-label="Owner">
         <option value="">Assign later</option>
         {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
       </select>

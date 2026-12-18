@@ -59,28 +59,192 @@ enum RecordSource {
 }
 
 /// People who can sign in to the app
+enum SolicitationPhase {
+  RFI
+  DRAFT
+  FINAL
+  NEGOTIATION
+  EVALUATION
+}
+
+/// Carrie's list (Nov 10). Labels live in src/lib/no-bid.ts.
+enum NoBidReason {
+  OFF_NET_UNAVAILABLE
+  PHYSICAL_DIVERSITY
+  SMALL_BUSINESS_SET_ASIDE
+  COMPRESSED_SCHEDULE
+  INVOICING_TERMS
+  G_INVOICING
+  BELOW_MINIMUM
+  LOW_PWIN
+  RESELLER_DISADVANTAGE
+  PRODUCT_NOT_SUPPORTED
+  OCONUS
+  RESOURCE_CAPACITY
+  OTHER
+}
+
+enum SalesAck {
+  NOT_SENT
+  PENDING
+  ACKNOWLEDGED
+  DECLINED
+}
+
+enum LinkKind {
+  PAIRED
+  RELATED
+}
+
+enum TaskStatus {
+  OPEN
+  DONE
+}
+
+enum SuggestionStatus {
+  PENDING
+  APPLIED
+  DISMISSED
+}
+
+/// An amendment to a solicitation (e.g. HC101326RA207-0001). Kept with its parent, never a separate deal.
+model Amendment {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  ideasId       String      @unique
+  number        Int
+  /// Field changes this amendment brought: { field: { from, to } }
+  changes       Json?
+  note          String?
+  sourceUrl     String?
+  capturedById  String?
+  createdAt     DateTime    @default(now())
+
+  @@index([opportunityId])
+}
+
+/// Related opportunities, e.g. paired TSRs that are awarded together. Stored once per pair.
+model OpportunityLink {
+  id              String      @id @default(cuid())
+  fromId          String
+  from            Opportunity @relation("LinkFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId            String
+  to              Opportunity @relation("LinkTo", fields: [toId], references: [id], onDelete: Cascade)
+  kind            LinkKind    @default(RELATED)
+  mustWinTogether Boolean     @default(false)
+  note            String?
+  createdById     String?
+  createdAt       DateTime    @default(now())
+
+  @@unique([fromId, toId])
+  @@index([toId])
+}
+
+/// A task on a deal (technical, pricing, legal...). Several can run at once.
+model DealTask {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  title         String
+  ownerId       String?
+  owner         TeamMember? @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  dueDate       DateTime?
+  status        TaskStatus  @default(OPEN)
+  notes         String?
+  createdById   String?
+  createdAt     DateTime    @default(now())
+  doneAt        DateTime?
+
+  @@index([opportunityId])
+  @@index([ownerId, status])
+}
+
+/// In-app notices for one person: assignments, re-opened no-bids, ownership changes. Kept rare on purpose.
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  text      String
+  href      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+}
+
+/// Admin-editable settings (alert thresholds and similar). Values are JSON.
+model Setting {
+  key         String   @id
+  value       Json
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+/// Email templates for handing a deal to Sales or Contracts. Placeholders like {{title}} are filled in.
+model EmailTemplate {
+  id               String   @id @default(cuid())
+  key              String   @unique
+  name             String
+  to               String   @default("")
+  cc               String   @default("")
+  subject          String
+  body             String
+  /// Sending this template counts as "sent to sales" (starts the acknowledgment clock)
+  marksSentToSales Boolean  @default(false)
+  updatedAt        DateTime @updatedAt
+}
+
+/// A win, loss or no-bid notice found in the outcomes mailbox, waiting for a person to apply it.
+model OutcomeSuggestion {
+  id            String           @id @default(cuid())
+  messageId     String           @unique
+  opportunityId String?
+  opportunity   Opportunity?     @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+  ideasId       String?
+  result        String
+  awardedTo     String?
+  subject       String
+  receivedAt    DateTime?
+  status        SuggestionStatus @default(PENDING)
+  createdAt     DateTime         @default(now())
+  decidedById   String?
+  decidedAt     DateTime?
+
+  @@index([status])
+}
+
+/// Simple running counters (e.g. duplicates suppressed, to show time saved).
+model Counter {
+  key   String @id
+  value Int    @default(0)
+}
+
 model User {
-  id           String       @id @default(cuid())
-  email        String       @unique
-  name         String?
-  role         UserRole     @default(VIEWER)
-  active       Boolean      @default(true)
-  accessCount  Int          @default(0)
-  lastAccessAt DateTime?
-  createdAt    DateTime     @default(now())
-  auditEvents  AuditEvent[]
-  savedViews   SavedView[]
-  stageChanges StageChange[]
-  notes        Note[]
-  aiSettings   AiSettings?
-  apiTokens    ApiToken[]
-  integrations UserIntegration[]
+  id             String            @id @default(cuid())
+  email          String            @unique
+  name           String?
+  role           UserRole          @default(VIEWER)
+  active         Boolean           @default(true)
+  accessCount    Int               @default(0)
+  lastAccessAt   DateTime?
+  createdAt      DateTime          @default(now())
+  auditEvents    AuditEvent[]
+  savedViews     SavedView[]
+  stageChanges   StageChange[]
+  notes          Note[]
+  aiSettings     AiSettings?
+  apiTokens      ApiToken[]
+  integrations   UserIntegration[]
   /// Developer "view as": the user this developer is currently viewing the app as (read-only)
-  viewAsUserId String?
+  viewAsUserId   String?
   /// Opt-in: email me a daily digest of my alerts (sent from my own Gmail via Workspaces)
-  digestOptIn  Boolean      @default(false)
+  digestOptIn    Boolean           @default(false)
   /// Team member record this login corresponds to, so "my deals" works
-  teamMemberId String?
+  teamMemberId   String?
+  /// Opt-in: email me (from my own Gmail) when a new notice comes in
+  newNoticeEmail Boolean           @default(false)
+  notifications  Notification[]
 }
 
 /// People who own and work opportunities (may or may not have a login)
@@ -95,18 +259,19 @@ model TeamMember {
   createdAt   DateTime           @default(now())
   aliases     OwnerAlias[]
   assignments OpportunityOwner[]
+  tasks       DealTask[]
 }
 
 /// Maps the free-text owner strings found in the tracker ("Kevin/Luis", "Luis S") to people.
 /// An alias with no member and ignore=false is "unresolved" and shows up in the data-quality queue.
 model OwnerAlias {
-  id           String      @id @default(cuid())
-  raw          String      @unique
-  teamMemberId String?
-  teamMember   TeamMember? @relation(fields: [teamMemberId], references: [id], onDelete: SetNull)
+  id              String      @id @default(cuid())
+  raw             String      @unique
+  teamMemberId    String?
+  teamMember      TeamMember? @relation(fields: [teamMemberId], references: [id], onDelete: SetNull)
   /// true for placeholders like "TBD" that mean "nobody yet"
-  meansUnassigned Boolean  @default(false)
-  createdAt    DateTime    @default(now())
+  meansUnassigned Boolean     @default(false)
+  createdAt       DateTime    @default(now())
 }
 
 model Agency {
@@ -117,18 +282,18 @@ model Agency {
 }
 
 model Opportunity {
-  id                String             @id @default(cuid())
+  id                String       @id @default(cuid())
   /// IDEAS identifier, e.g. HC101326RA207. Unique so syncs merge instead of duplicating.
-  ideasId           String             @unique
+  ideasId           String       @unique
   tsrNumber         String?
   title             String
   description       String?
   agencyId          String?
-  agency            Agency?            @relation(fields: [agencyId], references: [id])
+  agency            Agency?      @relation(fields: [agencyId], references: [id])
   contractingOffice String?
-  stage             Stage              @default(NEW)
+  stage             Stage        @default(NEW)
   /// null means "not estimated yet", which is different from $0
-  estimatedValue    Decimal?           @db.Decimal(14, 2)
+  estimatedValue    Decimal?     @db.Decimal(14, 2)
   /// Response due date from IDEAS
   dueDate           DateTime?
   /// Expected award / close date
@@ -144,7 +309,7 @@ model Opportunity {
   contractVehicle   String?
   setAside          String?
   /// Bid / no-bid decision and why
-  decision          BidDecision        @default(UNDECIDED)
+  decision          BidDecision  @default(UNDECIDED)
   decisionRationale String?
   decisionAt        DateTime?
   decisionById      String?
@@ -157,14 +322,14 @@ model Opportunity {
   /// Why we won or lost, captured when the award decision lands
   outcomeReason     String?
   awardedTo         String?
-  awardValue        Decimal?           @db.Decimal(14, 2)
+  awardValue        Decimal?     @db.Decimal(14, 2)
   /// Raw owner text from the tracker, kept for traceability
   ownerRaw          String?
-  source            RecordSource       @default(TRACKER)
+  source            RecordSource @default(TRACKER)
   submittedAt       DateTime?
   decidedAt         DateTime?
-  createdAt         DateTime           @default(now())
-  updatedAt         DateTime           @updatedAt
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
   /// Intake: null until someone has looked at a newly imported notice
   triagedAt         DateTime?
   triagedById       String?
@@ -173,19 +338,73 @@ model Opportunity {
   aiBrief           String?
   aiBriefAt         DateTime?
   /// Fields edited in the app; the tracker sync will not overwrite these
-  lockedFields      String[]           @default([])
+  lockedFields      String[]     @default([])
   /// Google Drive folder for this deal (shared drive). Created on first document or on demand.
   driveFolderId     String?
   driveFolderUrl    String?
   /// Link back to the IDEAS notice the extension captured from
   sourceUrl         String?
-  owners            OpportunityOwner[]
-  stageChanges      StageChange[]
-  notes             Note[]
-  documents         Document[]
-  embeddings        Embedding[]
+
+  // ---- From the team's requirements (Plaud meetings, Jul-Dec 2026) ----
+  /// Salesforce now, Dynamics from Jan 5: the CRM opportunity ID. With the script ID it marks the deal "official".
+  crmOpportunityId    String?
+  engagementScriptId  String?
+  /// Contracts (Grace, Lori, Felicia) accepted the task in the IDEAS portal
+  taskAccepted        Boolean            @default(false)
+  taskAcceptedBy      String?
+  taskAcceptedAt      DateTime?
+  /// Government's solicitation phase (RFI, draft, final...), separate from our own stage
+  solicitationPhase   SolicitationPhase?
+  /// Dates that show intake lag and internal deadlines
+  rfpReleaseDate      DateTime?
+  issuedDate          DateTime?
+  sentToSalesAt       DateTime?
+  internalDueDate     DateTime?
+  legalReviewDate     DateTime?
+  /// Quick-sort flags for the first days after a notice lands
+  lpta                Boolean            @default(false)
+  eInvoicing          Boolean            @default(false)
+  /// The agency that uses the service (the procuring agency is `agency`)
+  userAgency          String?
+  /// Customer account, for sales leads' monthly volume
+  account             String?
+  /// Where the service goes. needsReview = filled in by AI or unclear, a person should check
+  locationBase        String?
+  locationCity        String?
+  locationState       String?
+  locationNeedsReview Boolean            @default(false)
+  /// Carrie's standard no-bid reasons (agreed Nov 10), plus free text for "Other"
+  noBidReasons        NoBidReason[]      @default([])
+  noBidOther          String?
+  /// The decision went from Pursue to No bid after work had started
+  reversedToNoBid     Boolean            @default(false)
+  reversedAt          DateTime?
+  /// Sales follow-up: did the salesperson acknowledge or decline?
+  salesAck            SalesAck           @default(NOT_SENT)
+  salesAckAt          DateTime?
+  salesAckBy          String?
+  salesDeclineReason  String?
+  /// Lessons learned once it's decided (encrypted)
+  lessonsLearned      String?
+  /// Controlled Unclassified Information: AI features and Drive copies are turned off for this deal
+  containsCui         Boolean            @default(false)
+  /// Set when an amendment re-opens a no-bid (e.g. the due date moved out)
+  needsReReview       Boolean            @default(false)
+  reReviewReason      String?
+
+  amendments         Amendment[]
+  tasks              DealTask[]
+  linksFrom          OpportunityLink[]   @relation("LinkFrom")
+  linksTo            OpportunityLink[]   @relation("LinkTo")
+  outcomeSuggestions OutcomeSuggestion[]
+  owners             OpportunityOwner[]
+  stageChanges       StageChange[]
+  notes              Note[]
+  documents          Document[]
+  embeddings         Embedding[]
 
   @@index([stage])
+  @@index([crmOpportunityId])
   @@index([triagedAt])
   @@index([dueDate])
   @@index([agencyId])
@@ -280,22 +499,22 @@ enum AiProviderKind {
 /// Each user's own AI provider, model and API key. The key is encrypted at rest (AES-256-GCM)
 /// and never sent back to the browser; only the last 4 characters are shown.
 model AiSettings {
-  id           String         @id @default(cuid())
-  userId       String         @unique
-  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  provider     AiProviderKind
-  baseUrl      String?
-  model        String
-  fastModel    String?
-  apiKeyCipher String?
-  apiKeyLast4  String?
+  id             String         @id @default(cuid())
+  userId         String         @unique
+  user           User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider       AiProviderKind
+  baseUrl        String?
+  model          String
+  fastModel      String?
+  apiKeyCipher   String?
+  apiKeyLast4    String?
   /// N&T Workspaces embeddings key (separate from the text key), encrypted
   embedKeyCipher String?
   embedKeyLast4  String?
   /// Embedding model the key was provisioned for, e.g. text-embedding-005
   embedModel     String?
-  verifiedAt   DateTime?
-  updatedAt    DateTime       @updatedAt
+  verifiedAt     DateTime?
+  updatedAt      DateTime       @updatedAt
 }
 
 /// Envelope encryption data keys. Each key is a random AES-256 key, stored only in wrapped
@@ -344,9 +563,9 @@ enum ScanStatus {
 /// A solicitation document (SOW, PWS, Q&A, amendments...). Bytes live in the storage backend
 /// (Google Drive shared drive by default); the app keeps metadata, hash and link.
 model Document {
-  id            String       @id @default(cuid())
+  id            String      @id @default(cuid())
   opportunityId String
-  opportunity   Opportunity  @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
   fileName      String
   mimeType      String
   sizeBytes     Int
@@ -361,10 +580,12 @@ model Document {
   driveUrl      String?
   driveSyncedAt DateTime?
   driveError    String?
-  scanStatus    ScanStatus   @default(PENDING)
+  /// Marked as containing CUI: never sent to AI, embeddings or Drive
+  cui           Boolean     @default(false)
+  scanStatus    ScanStatus  @default(PENDING)
   scanDetail    String?
   uploadedById  String?
-  createdAt     DateTime     @default(now())
+  createdAt     DateTime    @default(now())
 
   @@unique([opportunityId, sha256])
   @@index([opportunityId])

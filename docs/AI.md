@@ -25,6 +25,11 @@ Recommended: a `_standard-us` Gemini variant (for example `gemini-3.5-flash_stan
 2. Text Embedding Key: pick **text-embedding-005**, **Provision Key**, copy it.
 3. Dashboard → Profile → AI: choose the same model, paste both keys, Save, then **Test connection**.
 
+## CUI never goes to a model
+
+A deal or document marked CUI is never sent to any model, embedded, or copied to Drive for Gemini.
+See SECURITY.md, "Controlled Unclassified Information".
+
 ## What is sent to a model
 
 Only the deal fields needed for the task (title, agency, office, description, value, dates, set-aside, vehicle, incumbent, competitors, strategy, recent notes). Contact emails are never sent. Model output is validated against a schema and shown as a suggestion; scores are never saved without a person entering them.

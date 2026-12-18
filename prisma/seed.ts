@@ -15,7 +15,8 @@ import { faker } from "@faker-js/faker";
 import { addDays, subDays } from "date-fns";
 import { db } from "../src/lib/db";
 import { resolveOwners } from "../src/lib/owners";
-import type { Stage } from "../src/generated/prisma/enums";
+import type { NoBidReason, SalesAck, Stage } from "../src/generated/prisma/enums";
+import { DEFAULT_TEMPLATES } from "../src/lib/templates";
 
 const APP_ENV = process.env.APP_ENV;
 if (process.env.NODE_ENV === "production" || !["development", "test"].includes(APP_ENV ?? "")) {
@@ -52,6 +53,8 @@ const weighted = <T,>(pairs: [T, number][]) => faker.helpers.weightedArrayElemen
 
 async function main() {
   await db.$transaction([
+    db.outcomeSuggestion.deleteMany(), db.opportunityLink.deleteMany(), db.amendment.deleteMany(), db.dealTask.deleteMany(),
+    db.notification.deleteMany(), db.emailTemplate.deleteMany(), db.setting.deleteMany(), db.counter.deleteMany(),
     db.embedding.deleteMany(), db.documentChunk.deleteMany(), db.document.deleteMany(), db.job.deleteMany(), db.calendarLink.deleteMany(),
     db.userIntegration.deleteMany(), db.apiToken.deleteMany(),
     db.aiSettings.deleteMany(), db.note.deleteMany(), db.auditEvent.deleteMany(), db.stageChange.deleteMany(), db.opportunityOwner.deleteMany(),
@@ -92,6 +95,11 @@ async function main() {
 
   const agencies = await Promise.all(AGENCIES.map(([name, shortName]) => db.agency.create({ data: { name, shortName } })));
   const now = new Date();
+  const NO_BID: NoBidReason[] = ["OFF_NET_UNAVAILABLE", "PHYSICAL_DIVERSITY", "SMALL_BUSINESS_SET_ASIDE", "COMPRESSED_SCHEDULE", "INVOICING_TERMS", "G_INVOICING", "BELOW_MINIMUM", "LOW_PWIN", "RESELLER_DISADVANTAGE", "PRODUCT_NOT_SUPPORTED", "OCONUS", "RESOURCE_CAPACITY"];
+  const BASES = ["Fort Example", "Example AFB", "Naval Station Sample", "Camp Placeholder", "Joint Base Demo", "Example Depot"];
+  const ACCOUNTS = ["Army (fake)", "Air Force (fake)", "Navy (fake)", "DISA (fake)", "Marine Corps (fake)"];
+  const created: { id: string; ideasId: string; stage: Stage; createdAt: Date }[] = [];
+  const TASKS = ["Confirm off-net availability", "Request route map", "Price the circuit", "Legal review of terms", "Draft technical volume", "Send to Contracts", "Ask customer for site survey"];
 
   for (let i = 0; i < COUNT; i++) {
     const createdAt = subDays(now, Math.floor(Math.pow(faker.number.float({ min: 0, max: 1 }), 0.6) * 300));
@@ -120,8 +128,35 @@ async function main() {
     if (["SUBMITTED", "WON", "LOST"].includes(stage)) path.push("SUBMITTED");
     if (!path.includes(stage)) path.push(stage);
 
-    await db.opportunity.create({
+    const noBid = !pursued && stage === "ARCHIVED" && faker.datatype.boolean(0.4);
+    const reversed = stage === "ARCHIVED" && !noBid && faker.datatype.boolean(0.05);
+    const rfpReleaseDate = faker.datatype.boolean(0.8) ? subDays(createdAt, faker.number.int({ min: 0, max: 12 })) : null;
+    const sentToSales = stage !== "NEW" && faker.datatype.boolean(0.7);
+    const salesAck: SalesAck = !sentToSales ? "NOT_SENT" : weighted<SalesAck>([["PENDING", 3], ["ACKNOWLEDGED", 6], ["DECLINED", 1]]);
+    const state = faker.location.state({ abbreviated: true });
+    const opp = await db.opportunity.create({
       data: {
+        crmOpportunityId: pursued || faker.datatype.boolean(0.2) ? `OPP-${faker.string.numeric(7)}` : null,
+        engagementScriptId: pursued && faker.datatype.boolean(0.6) ? `ES-${faker.string.numeric(6)}` : null,
+        taskAccepted: pursued && faker.datatype.boolean(0.7), taskAcceptedBy: null,
+        solicitationPhase: faker.helpers.arrayElement(["RFI", "DRAFT", "FINAL", "FINAL", "FINAL"] as const),
+        rfpReleaseDate, issuedDate: rfpReleaseDate,
+        internalDueDate: pursued && dueDate ? subDays(dueDate, 3) : null,
+        legalReviewDate: pursued && dueDate && faker.datatype.boolean(0.4) ? subDays(dueDate, 7) : null,
+        sentToSalesAt: sentToSales ? addDays(createdAt, faker.number.int({ min: 0, max: 5 })) : null,
+        salesAck, salesAckAt: salesAck === "ACKNOWLEDGED" || salesAck === "DECLINED" ? addDays(createdAt, 6) : null,
+        salesAckBy: salesAck === "NOT_SENT" ? null : faker.person.fullName(),
+        salesDeclineReason: salesAck === "DECLINED" ? faker.helpers.arrayElement(["Customer not in my territory", "No relationship with this site", "Already working a competing quote"]) : null,
+        noBidReasons: noBid ? faker.helpers.arrayElements(NO_BID, { min: 1, max: 2 }) : [],
+        reversedToNoBid: reversed, reversedAt: reversed ? updatedAt : null,
+        lpta: faker.datatype.boolean(0.3), eInvoicing: faker.datatype.boolean(0.25),
+        account: faker.datatype.boolean(0.6) ? faker.helpers.arrayElement(ACCOUNTS) : null,
+        userAgency: faker.datatype.boolean(0.5) ? `${faker.helpers.arrayElement(["Signal", "Medical", "Logistics", "Cyber"])} Command (fake)` : null,
+        locationBase: faker.datatype.boolean(0.55) ? faker.helpers.arrayElement(BASES) : null,
+        locationCity: faker.datatype.boolean(0.5) ? faker.location.city() : null, locationState: faker.datatype.boolean(0.7) ? state : null,
+        locationNeedsReview: faker.datatype.boolean(0.1),
+        lessonsLearned: ["WON", "LOST"].includes(stage) && faker.datatype.boolean(0.5) ? faker.lorem.sentence() : null,
+        needsReReview: noBid && faker.datatype.boolean(0.1), reReviewReason: null,
         ideasId: `HC${faker.string.numeric(6)}${faker.helpers.arrayElement(["RA", "QA"])}${faker.string.numeric(3)}-${i}`,
         tsrNumber: `${faker.string.alpha({ length: 2, casing: "upper" })}${faker.string.numeric(2)}${faker.date.month({ abbreviated: true }).toUpperCase()}26${faker.string.numeric(4)}`,
         title, description: faker.datatype.boolean(0.6) ? faker.lorem.paragraph() : null,
@@ -133,7 +168,7 @@ async function main() {
         psmEmail: faker.datatype.boolean(0.3) ? faker.internet.email({ provider: "example.com" }).toLowerCase() : null,
         incumbent: faker.datatype.boolean(0.3) ? `${faker.company.name()} (fake)` : null,
         contractVehicle: "EIS", setAside: faker.datatype.boolean(0.2) ? "Small Business" : null,
-        decision: pursued ? "PURSUE" : stage === "ARCHIVED" && faker.datatype.boolean(0.4) ? "NO_BID" : "UNDECIDED",
+        decision: pursued ? "PURSUE" : noBid ? "NO_BID" : "UNDECIDED",
         decisionRationale: pursued ? faker.lorem.sentence() : null,
         decisionAt: pursued ? addDays(createdAt, 5) : null, decisionById: pursued ? editor.id : null,
         scoreCustomer: score(), scoreTechnical: score(), scoreCompetitive: score(), scorePrice: score(), scoreCapacity: score(),
@@ -151,9 +186,38 @@ async function main() {
           })),
         },
         notes: faker.datatype.boolean(0.25) ? { create: { body: faker.lorem.sentences(2), authorId: editor.id, createdAt: updatedAt } } : undefined,
+        tasks: ["PURSUING", "BID_PREP", "STRATEGY"].includes(stage) ? {
+          create: faker.helpers.arrayElements(TASKS, { min: 1, max: 3 }).map((title) => ({
+            title, ownerId: faker.helpers.arrayElement(memberIds.length ? memberIds : members.map((m) => m.id)),
+            dueDate: dueDate ? subDays(dueDate, faker.number.int({ min: 2, max: 10 })) : null,
+            status: faker.datatype.boolean(0.3) ? "DONE" as const : "OPEN" as const, createdById: editor.id,
+          })),
+        } : undefined,
       },
     });
+    created.push({ id: opp.id, ideasId: opp.ideasId, stage, createdAt });
   }
+
+  // Amendments on ~5% of deals, paired TSRs on a few pursuits.
+  for (const o of faker.helpers.arrayElements(created, Math.ceil(created.length * 0.05))) {
+    const n = faker.number.int({ min: 1, max: 3 });
+    for (let k = 1; k <= n; k++) {
+      await db.amendment.create({ data: { opportunityId: o.id, ideasId: `${o.ideasId}-${String(k).padStart(4, "0")}`, number: k, note: "Fake amendment (dev seed)",
+        changes: { dueDate: { from: "2026-01-10", to: "2026-01-24" } }, createdAt: addDays(o.createdAt, 3 * k) } });
+    }
+  }
+  const pursuits = created.filter((o) => ["PURSUING", "BID_PREP", "SUBMITTED"].includes(o.stage));
+  for (let k = 0; k + 1 < Math.min(pursuits.length, 8); k += 2) {
+    const [a, b] = [pursuits[k].id, pursuits[k + 1].id].sort();
+    await db.opportunityLink.create({ data: { fromId: a, toId: b, kind: "PAIRED", mustWinTogether: k === 0, note: "Primary and diverse path (fake)" } });
+  }
+  for (const o of faker.helpers.arrayElements(created.filter((x) => x.stage === "SUBMITTED"), 3)) {
+    await db.outcomeSuggestion.create({ data: { messageId: `fake-${o.id}`, opportunityId: o.id, ideasId: o.ideasId, result: faker.helpers.arrayElement(["WON", "LOST", "AWARD_UNKNOWN"]),
+      awardedTo: faker.datatype.boolean() ? `${faker.company.name()} (fake)` : null, subject: `Award notice for ${o.ideasId} (fake)`, receivedAt: now } });
+  }
+  await db.emailTemplate.createMany({ data: DEFAULT_TEMPLATES.map((t) => ({ ...t, to: t.key === "sales" ? "sales-team@example.com" : "contracts@example.com" })) });
+  await db.notification.create({ data: { userId: editor.id, text: "You were added as an owner on a deal (fake)", href: created[0] ? `/opportunities/${created[0].id}` : null } });
+  await db.counter.create({ data: { key: "duplicatesSuppressed", value: faker.number.int({ min: 5, max: 40 }) } });
 
   await db.syncRun.create({ data: { source: "Faker dev seed", finishedAt: now, rowsRead: COUNT, created: COUNT, triggeredBy: admin.id } });
   await db.auditEvent.create({ data: { actorId: admin.id, action: "seed", entityType: "system", summary: `Loaded ${COUNT} fake opportunities (dev seed)` } });

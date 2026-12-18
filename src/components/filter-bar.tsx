@@ -2,13 +2,15 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Download, Search, X } from "lucide-react";
+import { Download, Search, SlidersHorizontal, X } from "lucide-react";
 import { STAGE_GROUPS, STAGE_META, STAGES } from "@/lib/stages";
-import { inputCls } from "./ui";
+import { buttonVariants, inputCls } from "./ui";
+import { cn } from "@/lib/utils";
 
 export function FilterBar({
   members,
   agencies,
+  accounts = [],
   count,
   total,
   exportable = true,
@@ -16,6 +18,7 @@ export function FilterBar({
 }: {
   members: { id: string; name: string }[];
   agencies: { id: string; name: string }[];
+  accounts?: string[];
   count: number;
   total: number;
   exportable?: boolean;
@@ -37,15 +40,19 @@ export function FilterBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q]);
 
-  const active = ["q", "owner", "stage", "agency", "due"].some((k) => sp.get(k));
-  const sel = "h-8 rounded-md border border-border bg-panel px-2 text-sm";
+  const MORE = ["account", "crm", "ack", "flag", "from", "to", "closed"];
+  const moreCount = MORE.filter((k) => sp.get(k)).length;
+  const [showMore, setShowMore] = useState(moreCount > 0);
+  const active = ["q", "owner", "stage", "agency", "due", ...MORE].some((k) => sp.get(k));
+  const year = new Date().getFullYear();
+  const sel = cn(inputCls, "w-auto");
   const exportHref = `/api/export${sp.toString() ? `?${sp}` : ""}`;
 
   return (
     <div className="mb-5 flex flex-wrap items-center gap-2">
       <div className="relative w-full max-w-xs">
-        <Search size={14} className="pointer-events-none absolute top-2.5 left-2.5 text-fg-muted" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, ID, TSR, owner…" className={`${inputCls} pl-8`} />
+        <Search size={14} className="pointer-events-none absolute top-2.5 left-2.5 text-muted-foreground" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, ID, TSR, owner…" className={cn(inputCls, "pl-8")} />
       </div>
       <select aria-label="Owner" className={sel} value={sp.get("owner") ?? ""} onChange={(e) => set("owner", e.target.value)}>
         <option value="">All owners</option>
@@ -72,17 +79,61 @@ export function FilterBar({
         <option value="30">Next 30 days</option>
         <option value="none">No due date</option>
       </select>
+      <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore} className={buttonVariants({ variant: "ghost" })}>
+        <SlidersHorizontal size={14} /> More filters{moreCount ? ` (${moreCount})` : ""}
+      </button>
       {active && (
-        <button onClick={() => { setQ(""); router.replace(path); }} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-fg-muted hover:bg-muted">
+        <button onClick={() => { setQ(""); router.replace(path); }} className={buttonVariants({ variant: "ghost" })}>
           <X size={14} /> Clear
         </button>
       )}
       <div className="flex-1" />
-      <span className="text-xs text-fg-muted tabular">{count === total ? `${total} opportunities` : `${count} of ${total} opportunities`}</span>
+      <span className="text-xs text-muted-foreground tabular">{count === total ? `${total} opportunities` : `${count} of ${total} opportunities`}</span>
       {exportable && (
-        <a href={exportHref} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-panel px-3 font-medium hover:bg-muted">
+        <a href={exportHref} className={buttonVariants({ variant: "outline" })}>
           <Download size={14} /> Export CSV
         </a>
+      )}
+      {showMore && (
+        <div className="flex w-full flex-wrap items-center gap-2 rounded-md border border-border bg-card p-2">
+          {accounts.length > 0 && (
+            <select aria-label="Account" className={sel} value={sp.get("account") ?? ""} onChange={(e) => set("account", e.target.value)}>
+              <option value="">All accounts</option>
+              {accounts.map((a) => <option key={a} value={a}>{a}</option>)}
+            </select>
+          )}
+          <select aria-label="Opportunity ID" className={sel} value={sp.get("crm") ?? ""} onChange={(e) => set("crm", e.target.value)}>
+            <option value="">Any Opportunity ID</option>
+            <option value="has">Has an Opportunity ID</option>
+            <option value="missing">Missing Opportunity ID</option>
+          </select>
+          <select aria-label="Sales follow-up" className={sel} value={sp.get("ack") ?? ""} onChange={(e) => set("ack", e.target.value)}>
+            <option value="">Any sales follow-up</option>
+            <option value="NOT_SENT">Not sent to sales</option>
+            <option value="PENDING">Waiting on sales</option>
+            <option value="ACKNOWLEDGED">Acknowledged</option>
+            <option value="DECLINED">Declined by sales</option>
+          </select>
+          <select aria-label="Flag" className={sel} value={sp.get("flag") ?? ""} onChange={(e) => set("flag", e.target.value)}>
+            <option value="">Any flag</option>
+            <option value="rereview">Needs re-review</option>
+            <option value="reversed">Reversed to no-bid</option>
+            <option value="location">Location to check</option>
+            <option value="lpta">LPTA</option>
+            <option value="einv">E-invoicing</option>
+            <option value="cui">Marked CUI</option>
+          </select>
+          <label className="flex items-center gap-1 text-xs text-muted-foreground">Added from
+            <input type="date" className={sel} value={sp.get("from") ?? ""} onChange={(e) => set("from", e.target.value)} />
+          </label>
+          <label className="flex items-center gap-1 text-xs text-muted-foreground">to
+            <input type="date" className={sel} value={sp.get("to") ?? ""} onChange={(e) => set("to", e.target.value)} />
+          </label>
+          <select aria-label="Closed in year" className={sel} value={sp.get("closed") ?? ""} onChange={(e) => set("closed", e.target.value)}>
+            <option value="">Closed in any year</option>
+            {[year, year - 1, year - 2].map((y) => <option key={y} value={String(y)}>Closed in {y} (year-end closeout)</option>)}
+          </select>
+        </div>
       )}
     </div>
   );

@@ -78,11 +78,11 @@ export default async function Compare({ searchParams }: PageProps<"/compare">) {
         <table className="w-full min-w-[640px] text-sm">
           <thead>
             <tr className="border-y border-border text-left">
-              <th className="w-48 px-4 py-2 font-medium text-fg-muted">Field</th>
+              <th className="w-48 px-4 py-2 font-medium text-muted-foreground">Field</th>
               {deals.map((d) => (
                 <th key={d.id} className="px-4 py-2 align-top font-medium">
                   <Link href={`/opportunities/${d.id}`} className="hover:underline">{d.title}</Link>
-                  <div className="text-xs font-normal text-fg-muted">{d.ideasId ?? "No IDEAS ID"} · <Link className="underline" href={`/opportunities/${d.id}?tab=ai`}>AI odds</Link></div>
+                  <div className="text-xs font-normal text-muted-foreground">{d.ideasId ?? "No IDEAS ID"} · <Link className="underline" href={`/opportunities/${d.id}?tab=ai`}>AI odds</Link></div>
                 </th>
               ))}
             </tr>
@@ -90,7 +90,7 @@ export default async function Compare({ searchParams }: PageProps<"/compare">) {
           <tbody>
             {rows.map((r) => (
               <tr key={r.label} className="border-b border-border last:border-0">
-                <td className="px-4 py-2 text-fg-muted">{r.label}</td>
+                <td className="px-4 py-2 text-muted-foreground">{r.label}</td>
                 {r.cells.map((c, i) => (
                   <td key={i} className={cn("px-4 py-2 align-top", r.best === i && "bg-emerald-500/10 font-medium text-emerald-700 dark:text-emerald-300")}>{c}</td>
                 ))}

@@ -1,0 +1,64 @@
+# Changelog
+
+All notable changes to the IDEAS Dashboard. Versions follow [semantic versioning](https://semver.org).
+Production runs releases cut from `main` (see [docs/DEPLOY.md](docs/DEPLOY.md)).
+
+## [1.0.0] - 2026-12-18
+
+First release of the rebuilt IDEAS Dashboard, replacing the Apps Script web app. Development data is
+generated with Faker; no real deal data is included.
+
+### Platform
+- Next.js 16 (App Router), TypeScript, Tailwind 4, Prisma 7 on Postgres, with development and
+  production as separate schemas in one database (`DB_SCHEMA`).
+- UI built on shadcn/ui components owned in the repo (`src/components/ui`): buttons, cards, badges,
+  inputs, tables, tabs, dialogs, confirm dialogs, mobile navigation sheet, command menu (Cmd/Ctrl-K)
+  and toasts, in light and dark mode, keyboard and screen-reader friendly.
+- Sign-in with a person's own N&T Workspaces token, invite-only, with Admin, User, Read-only and
+  Developer roles. Developers can view as another user (read-only, audited, with a banner).
+- Encryption at rest for sensitive fields, documents and embeddings (envelope encryption; AWS KMS in
+  production), TLS to the database, strict CSP, audit log of every change. See SECURITY.md.
+- CI checks every change; prod images are built only from releases on `main`, dev images from `dev`.
+
+### Deals and pipeline
+- Overview, kanban pipeline, filterable opportunity list with saved filters and CSV export, deal
+  page with go/no-go scorecard, documents, notes, history, compare deals side by side.
+- Intake queue for new notices with AI summaries and a suggested owner.
+- Chrome extension captures the open IDEAS notice and its attachments in one click while you are
+  signed in to IDEAS; no portal password is stored.
+- Imports from the old tracker, with owner-name clean-up and duplicate detection by IDEAS ID.
+
+### Team workflow (from the IDEAS team meetings, Jul to Dec 2026)
+- Amendments (`-0001` style IDs) are attached to their parent deal with a list of what changed; an
+  amendment that moves the due date on a no-bid flags it for re-review.
+- Paired and related TSRs, including "must win together".
+- Standard no-bid reasons (required for a no-bid), pursue rationale, reversal tracking.
+- Tasks per deal with owner and due date, a Tasks page, and a next-action column on the list.
+- Internal due and legal review dates alongside the proposal due date.
+- Sales hand-off: Gmail drafts from Admin-edited templates, sales acknowledgment and decline reasons.
+- CRM Opportunity ID and engagement script ID on each deal, with a "missing Opportunity ID" filter.
+- Solicitation phase (RFI, Draft, Final, ...) shown separately from our stage; stages grouped into
+  the proposal team's phases.
+- Bid folders and templates created in Drive when a deal is pursued.
+- Outcome inbox: award, loss and cancellation notices found in a shared mailbox, applied by an Admin.
+- In-app notifications and an opt-in email when a new notice arrives.
+- CUI marking on deals and documents, which keeps them out of AI, embeddings, Drive and the Sheet mirror.
+- Year-end closeout filter.
+
+### Alerts and reports
+- Alerts for due and overdue deals, internal and legal dates, late tasks, stale deals with limits per
+  stage set by an Admin, unanswered sales hand-offs, chasing awards and overloaded people; optional
+  daily digest from your own Gmail.
+- Analytics: daily and weekly volume, coverage by owner, agencies, win/loss reasons and who beat us,
+  bid vs no-bid and why, a leadership view of intake lag and undecided deals, and locations.
+  Risk & value view and export to Google Slides.
+
+### AI (Gemini only, each person's own keys)
+- Deal brief, go/no-go with odds against past wins, risks, capture outline, agency/location/owner
+  suggestions, search by meaning and similar past deals, all through the Workspaces LLM gateway.
+
+### Google Workspace (through the Workspaces integrations API only)
+- Per-deal Drive folders with Google Doc copies for Gemini, deadlines on your calendar, Meet reviews
+  with deal owners, Gemini meeting notes into the deal, and a live one-way Google Sheet mirror.
+
+[1.0.0]: https://github.com/tylerdh12/Ideas-dashboard/releases/tag/v1.0.0

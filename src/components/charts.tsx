@@ -5,9 +5,9 @@ import {
   Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis,
 } from "recharts";
 
-const axis = { stroke: "var(--fg-muted)", fontSize: 11, tickLine: false, axisLine: false };
+const axis = { stroke: "var(--muted-foreground)", fontSize: 11, tickLine: false, axisLine: false };
 const grid = <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" vertical={false} />;
-const tip = { contentStyle: { background: "var(--panel)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }, cursor: { fill: "var(--muted)" } };
+const tip = { contentStyle: { background: "var(--card)", border: "1px solid var(--border)", borderRadius: 8, fontSize: 12 }, cursor: { fill: "var(--muted)" } };
 const compact = (v: number) => new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(v);
 const usd = (v: number) => new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", notation: "compact", maximumFractionDigits: 1 }).format(v);
 
@@ -63,7 +63,7 @@ export function Donut({ data, height = 240 }: { data: { name: string; value: num
   return (
     <ResponsiveContainer width="100%" height={height}>
       <PieChart>
-        <Pie data={data} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="85%" paddingAngle={1} stroke="var(--panel)">
+        <Pie data={data} dataKey="value" nameKey="name" innerRadius="55%" outerRadius="85%" paddingAngle={1} stroke="var(--card)">
           {data.map((d) => <Cell key={d.name} fill={d.color} />)}
         </Pie>
         <Tooltip {...tip} />
@@ -78,7 +78,7 @@ export function RiskScatter({ data, height = 360 }: { data: { id: string; title:
     <ResponsiveContainer width="100%" height={height}>
       <ScatterChart margin={{ top: 12, right: 16, left: 0, bottom: 8 }}>
         <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" />
-        <XAxis type="number" dataKey="risk" name="Risk score" domain={[0, 100]} {...axis} label={{ value: "Risk score →", position: "insideBottomRight", offset: -4, fontSize: 11, fill: "var(--fg-muted)" }} />
+        <XAxis type="number" dataKey="risk" name="Risk score" domain={[0, 100]} {...axis} label={{ value: "Risk score →", position: "insideBottomRight", offset: -4, fontSize: 11, fill: "var(--muted-foreground)" }} />
         <YAxis type="number" dataKey="value" name="Est. value" {...axis} tickFormatter={usd} />
         <ZAxis range={[60, 60]} />
         <Tooltip
@@ -87,9 +87,9 @@ export function RiskScatter({ data, height = 360 }: { data: { id: string; title:
             const p = payload?.[0]?.payload as (typeof data)[number] | undefined;
             if (!p) return null;
             return (
-              <div className="max-w-xs rounded-lg border border-border bg-panel p-2 text-xs shadow">
+              <div className="max-w-xs rounded-lg border border-border bg-card p-2 text-xs shadow">
                 <div className="font-medium">{p.title}</div>
-                <div className="text-fg-muted">Risk {p.risk} · {usd(p.value)}</div>
+                <div className="text-muted-foreground">Risk {p.risk} · {usd(p.value)}</div>
               </div>
             );
           }}

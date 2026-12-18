@@ -19,6 +19,7 @@ import type { PrismaClient } from "@/generated/prisma/client";
 export const ENCRYPTED_FIELDS = new Set([
   "description", "internalNotes", "bidStrategy", "competitors", "decisionRationale",
   "outcomeReason", "psmEmail", "incumbent", "aiBrief", "body", "apiKeyCipher", "tokenCipher", "embedKeyCipher",
+  "lessonsLearned", "noBidOther", "salesDeclineReason", "reReviewReason",
 ]);
 const PREFIX = "enc:v1:";
 

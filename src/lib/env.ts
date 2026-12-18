@@ -63,6 +63,14 @@ const schema = z
     SHEET_MIRROR_ID: z.string().optional(),
     /** Email of the dashboard user whose saved Workspaces token writes the mirror */
     SHEET_MIRROR_OWNER: z.string().email().optional(),
+    /** Drive file IDs of the bid templates (Gavin's) copied into a deal's "Author workspace" folder when it turns to Pursue. Comma-separated. */
+    BID_TEMPLATE_FILE_IDS: z.string().default(""),
+    /** Email of the dashboard user whose Workspaces token reads the outcomes mailbox (award / no-bid notices). Unset = off. */
+    OUTCOME_MAILBOX_OWNER: z.string().email().optional(),
+    /** Gmail search used to find outcome notices in that mailbox */
+    OUTCOME_MAIL_QUERY: z.string().default('newer_than:14d (award OR awarded OR "not selected" OR unsuccessful OR "no bid" OR cancelled OR canceled)'),
+    /** Company names that mean "we won" when an award notice says "awarded to …". Comma-separated. */
+    OUR_COMPANY_NAMES: z.string().default(""),
 
     // ---- Document storage ----
     STORAGE_BACKEND: z.enum(["postgres", "s3", "local"]).default("postgres"),

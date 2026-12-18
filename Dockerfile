@@ -5,7 +5,9 @@ RUN corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml prisma.config.ts ./
 COPY prisma ./prisma
 COPY src/lib/db-url.ts ./src/lib/db-url.ts
-RUN pnpm install --frozen-lockfile
+# prisma generate (postinstall) reads prisma.config.ts, which needs a URL but never connects.
+ARG BUILD_DATABASE_URL=postgresql://build:build@localhost:5432/build
+RUN DATABASE_URL=$BUILD_DATABASE_URL pnpm install --frozen-lockfile
 
 FROM node:22-alpine AS build
 WORKDIR /app
@@ -13,11 +15,16 @@ RUN corepack enable
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
-RUN pnpm prisma generate && pnpm build
+ARG BUILD_DATABASE_URL=postgresql://build:build@localhost:5432/build
+RUN DATABASE_URL=$BUILD_DATABASE_URL pnpm prisma generate && DATABASE_URL=$BUILD_DATABASE_URL pnpm build
 
 FROM node:22-alpine AS run
 WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+# Commit and release the image was built from (CI passes them). Production images come only from releases on main.
+ARG GIT_SHA=unknown
+ARG APP_VERSION=dev
+LABEL org.opencontainers.image.revision=$GIT_SHA org.opencontainers.image.version=$APP_VERSION org.opencontainers.image.source=https://github.com/tylerdh12/Ideas-dashboard
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 GIT_SHA=$GIT_SHA APP_VERSION=$APP_VERSION
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static

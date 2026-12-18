@@ -8,6 +8,13 @@ export type Filters = {
   stage?: string; // Stage | group key
   agency?: string; // agency id
   due?: string; // overdue | 7d | 14d | 30d | none
+  account?: string;
+  crm?: string; // has | missing
+  ack?: string; // NOT_SENT | PENDING | ACKNOWLEDGED | DECLINED
+  flag?: string; // lpta | einv | cui | rereview | location | reversed
+  from?: string; // created on/after (yyyy-mm-dd)
+  to?: string; // created on/before
+  closed?: string; // year a closed deal was decided, for year-end closeout
 };
 
 export type SearchParams = Record<string, string | string[] | undefined>;
@@ -17,7 +24,10 @@ export function parseFilters(sp: SearchParams): Filters {
     const v = sp[k];
     return (Array.isArray(v) ? v[0] : v) || undefined;
   };
-  return { q: one("q"), owner: one("owner"), stage: one("stage"), agency: one("agency"), due: one("due") };
+  return {
+    q: one("q"), owner: one("owner"), stage: one("stage"), agency: one("agency"), due: one("due"),
+    account: one("account"), crm: one("crm"), ack: one("ack"), flag: one("flag"), from: one("from"), to: one("to"), closed: one("closed"),
+  };
 }
 
 export function stagesFor(stage?: string): Stage[] | undefined {
@@ -36,7 +46,25 @@ export type OppLike = {
   dueDate: Date | null;
   owners: { id: string; name: string }[];
   ownerRaw: string | null;
+  createdAt?: Date;
+  account?: string | null;
+  crmOpportunityId?: string | null;
+  engagementScriptId?: string | null;
+  salesAck?: string;
+  lpta?: boolean;
+  eInvoicing?: boolean;
+  containsCui?: boolean;
+  needsReReview?: boolean;
+  locationNeedsReview?: boolean;
+  reversedToNoBid?: boolean;
+  decidedAt?: Date | null;
+  decisionAt?: Date | null;
+  updatedAt?: Date;
+  locationBase?: string | null;
+  userAgency?: string | null;
 };
+
+const dayStart = (s?: string) => (s && /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00`) : null);
 
 export function applyFilters<T extends OppLike>(rows: T[], f: Filters, now = new Date()): T[] {
   const stages = stagesFor(f.stage);
@@ -59,8 +87,24 @@ export function applyFilters<T extends OppLike>(rows: T[], f: Filters, now = new
         if (d < today || d > addDays(today, n)) return false;
       }
     }
+    if (f.account && o.account !== f.account) return false;
+    if (f.crm === "has" && !o.crmOpportunityId) return false;
+    if (f.crm === "missing" && o.crmOpportunityId) return false;
+    if (f.ack && o.salesAck !== f.ack) return false;
+    if (f.flag) {
+      const flags: Record<string, boolean | undefined> = { lpta: o.lpta, einv: o.eInvoicing, cui: o.containsCui, rereview: o.needsReReview, location: o.locationNeedsReview, reversed: o.reversedToNoBid };
+      if (f.flag in flags && !flags[f.flag]) return false;
+    }
+    const from = dayStart(f.from), to = dayStart(f.to);
+    if (from && o.createdAt && o.createdAt < from) return false;
+    if (to && o.createdAt && o.createdAt >= addDays(to, 1)) return false;
+    if (f.closed) {
+      if (!["WON", "LOST", "ARCHIVED"].includes(o.stage)) return false;
+      const when = o.decidedAt ?? o.decisionAt ?? o.updatedAt;
+      if (!when || String(when.getFullYear()) !== f.closed) return false;
+    }
     if (q) {
-      const hay = [o.title, o.ideasId, o.tsrNumber, o.agencyName, o.ownerRaw, ...o.owners.map((m) => m.name)]
+      const hay = [o.title, o.ideasId, o.tsrNumber, o.agencyName, o.ownerRaw, o.crmOpportunityId, o.engagementScriptId, o.account, o.userAgency, o.locationBase, ...o.owners.map((m) => m.name)]
         .filter(Boolean)
         .join(" ")
         .toLowerCase();

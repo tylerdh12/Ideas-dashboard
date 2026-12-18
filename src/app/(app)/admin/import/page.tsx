@@ -21,10 +21,10 @@ export default async function ImportPage() {
             {runs.map((r) => (
               <li key={r.id} className="border-t border-border py-2">
                 <div className="font-medium">{r.source}</div>
-                <div className="text-xs text-fg-muted">{dateTime(r.startedAt)} · {r.created} new, {r.updated} updated, {r.unchanged} unchanged{Array.isArray(r.errors) && r.errors.length ? `, ${r.errors.length} problems` : ""}</div>
+                <div className="text-xs text-muted-foreground">{dateTime(r.startedAt)} · {r.created} new, {r.updated} updated, {r.unchanged} unchanged{Array.isArray(r.errors) && r.errors.length ? `, ${r.errors.length} problems` : ""}</div>
               </li>
             ))}
-            {!runs.length && <li className="text-fg-muted">Nothing imported yet.</li>}
+            {!runs.length && <li className="text-muted-foreground">Nothing imported yet.</li>}
           </ul>
         </Card>
       </div>

@@ -5,6 +5,8 @@ import { FileText, Loader2, ShieldAlert, Sparkles, Target } from "lucide-react";
 import { runAi, type AiKind } from "@/app/actions/ai";
 import { saveTextToDrive } from "@/app/actions/integrations";
 import { Badge, Button } from "@/components/ui";
+import { AiDetailsResult } from "./workflow-bits";
+import { ListChecks } from "lucide-react";
 
 type Brief = { summary: string; serviceType: string; bandwidth: string | null; sites: string[]; keyDates: string[]; openQuestions: string[] };
 type Bid = { recommendation: string; confidence: string; winOdds: string; scores: Record<string, number>; rationale: string; similarOutcomes: string };
@@ -25,6 +27,7 @@ export function AiPanel({ id, title, cachedBrief, workspaces }: { id: string; ti
   const [bid, setBid] = useState<Bid | null>(null);
   const [risks, setRisks] = useState<Risks | null>(null);
   const [outline, setOutline] = useState<Outline | null>(null);
+  const [details, setDetails] = useState<Parameters<typeof AiDetailsResult>[0]["r"] | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
   const go = (k: AiKind) => start(async () => {
@@ -36,6 +39,7 @@ export function AiPanel({ id, title, cachedBrief, workspaces }: { id: string; ti
     if (k === "bid") setBid(r.result as Bid);
     if (k === "risks") setRisks(r.result as Risks);
     if (k === "outline") setOutline(r.result as Outline);
+    if (k === "details") setDetails(r.result as Parameters<typeof AiDetailsResult>[0]["r"]);
   });
   const btn = (k: AiKind, label: string, icon: React.ReactNode) => (
     <Button disabled={pending} onClick={() => go(k)}>{running === k ? <Loader2 size={14} className="animate-spin" /> : icon} {label}</Button>
@@ -48,18 +52,25 @@ export function AiPanel({ id, title, cachedBrief, workspaces }: { id: string; ti
         {btn("bid", "Go/no-go + odds", <Target size={14} />)}
         {btn("risks", "Risks", <ShieldAlert size={14} />)}
         {btn("outline", "Capture outline", <FileText size={14} />)}
+        {btn("details", "Agency, location & owner", <ListChecks size={14} />)}
       </div>
-      <p className="text-xs text-fg-muted">Runs on your own model and key (Profile → AI). AI output is a starting point; check it before you rely on it.</p>
+      <p className="text-xs text-muted-foreground">Runs on your own model and key (Profile → AI). AI output is a starting point; check it before you rely on it. Never paste CUI into AI tools; mark the deal or document as CUI instead.</p>
       {error && <p className="text-red-600">{error}</p>}
 
+      {details && (
+        <section className="space-y-2">
+          <h3 className="font-semibold">Agency, location and owner</h3>
+          <AiDetailsResult id={id} r={details} />
+        </section>
+      )}
       {brief && (
         <section className="space-y-2">
           <h3 className="font-semibold">Brief</h3>
           <p>{brief.summary}</p>
           <div className="flex flex-wrap gap-2"><Badge>{brief.serviceType}</Badge>{brief.bandwidth && <Badge>{brief.bandwidth}</Badge>}</div>
-          {brief.sites.length > 0 && <div><div className="text-xs font-medium text-fg-muted">Sites</div><List items={brief.sites} /></div>}
-          {brief.keyDates.length > 0 && <div><div className="text-xs font-medium text-fg-muted">Key dates</div><List items={brief.keyDates} /></div>}
-          {brief.openQuestions.length > 0 && <div><div className="text-xs font-medium text-fg-muted">Open questions</div><List items={brief.openQuestions} /></div>}
+          {brief.sites.length > 0 && <div><div className="text-xs font-medium text-muted-foreground">Sites</div><List items={brief.sites} /></div>}
+          {brief.keyDates.length > 0 && <div><div className="text-xs font-medium text-muted-foreground">Key dates</div><List items={brief.keyDates} /></div>}
+          {brief.openQuestions.length > 0 && <div><div className="text-xs font-medium text-muted-foreground">Open questions</div><List items={brief.openQuestions} /></div>}
         </section>
       )}
       {bid && (
@@ -72,8 +83,8 @@ export function AiPanel({ id, title, cachedBrief, workspaces }: { id: string; ti
             {Object.entries(bid.scores).map(([k, v]) => <Badge key={k}>{k} {v}/5</Badge>)}
           </div>
           <p>{bid.rationale}</p>
-          <p className="text-fg-muted"><span className="font-medium">Past similar deals:</span> {bid.similarOutcomes}</p>
-          <p className="text-xs text-fg-muted">Suggested scores aren’t saved. Enter the ones you agree with in the scorecard.</p>
+          <p className="text-muted-foreground"><span className="font-medium">Past similar deals:</span> {bid.similarOutcomes}</p>
+          <p className="text-xs text-muted-foreground">Suggested scores aren’t saved. Enter the ones you agree with in the scorecard.</p>
         </section>
       )}
       {risks && (
@@ -82,7 +93,7 @@ export function AiPanel({ id, title, cachedBrief, workspaces }: { id: string; ti
           <table className="w-full text-sm"><tbody>
             {risks.risks.map((r, i) => (
               <tr key={i} className="border-b border-border align-top last:border-0">
-                <td className="py-1.5 pr-3"><Badge>{r.severity}</Badge></td><td className="py-1.5 pr-3">{r.risk}</td><td className="py-1.5 text-fg-muted">{r.mitigation}</td>
+                <td className="py-1.5 pr-3"><Badge>{r.severity}</Badge></td><td className="py-1.5 pr-3">{r.risk}</td><td className="py-1.5 text-muted-foreground">{r.mitigation}</td>
               </tr>
             ))}
           </tbody></table>

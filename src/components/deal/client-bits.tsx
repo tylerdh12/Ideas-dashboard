@@ -4,14 +4,17 @@ import { useActionState, useState, useTransition } from "react";
 import { CalendarPlus, ExternalLink, FolderOpen, Loader2, Trash2, UploadCloud, Video } from "lucide-react";
 import type { Stage } from "@/generated/prisma/enums";
 import { STAGE_META, STAGES } from "@/lib/stages";
+import { NO_BID_REASONS } from "@/lib/no-bid";
 import { addNote, deleteDocument, moveStage, recordOutcome, saveScorecard, setOwners, uploadDocuments, type ActionState } from "@/app/actions/opportunity";
 import { addDeadlineToCalendar, copyDocumentToDrive, findMeetingNotes, importMeetingNotes, openDriveFolder, scheduleReview } from "@/app/actions/integrations";
 import { Button, Field, inputCls } from "@/components/ui";
+import { Confirm } from "@/components/confirm";
+import { cn } from "@/lib/utils";
 
 function Msg({ s }: { s?: ActionState & { url?: string } }) {
   if (!s) return null;
   return (
-    <span className={s.error ? "text-red-600" : "text-green-600"}>
+    <span role={s.error ? "alert" : "status"} className={s.error ? "text-red-600" : "text-green-600"}>
       {s.error ?? s.message}
       {s.url && <a className="ml-2 underline" href={s.url} target="_blank" rel="noreferrer noopener">Open</a>}
     </span>
@@ -22,7 +25,7 @@ export function StageSelect({ id, stage, disabled }: { id: string; stage: Stage;
   const [pending, start] = useTransition();
   return (
     <select
-      className={`${inputCls} w-auto`}
+      className={cn(inputCls, "w-auto")}
       defaultValue={stage}
       disabled={disabled || pending}
       onChange={(e) => start(() => moveStage(id, e.target.value as Stage))}
@@ -44,15 +47,15 @@ export function OwnersEditor({ id, members, current, disabled }: { id: string; m
       <div className="flex flex-wrap gap-1.5">
         {members.map((m) => (
           <button key={m.id} type="button" disabled={disabled} onClick={() => toggle(m.id)}
-            className={`rounded-full border px-2.5 py-1 text-xs ${sel.includes(m.id) ? "border-accent bg-accent/10 font-medium" : "border-border text-fg-muted"}`}>
+            className={`rounded-full border px-2.5 py-1 text-xs ${sel.includes(m.id) ? "border-primary bg-primary/10 font-medium" : "border-border text-muted-foreground"}`}>
             {m.name}{lead === m.id && sel.includes(m.id) ? " ★" : ""}
           </button>
         ))}
       </div>
       {!disabled && (
         <div className="mt-2 flex items-center gap-2 text-xs">
-          <span className="text-fg-muted">Lead:</span>
-          <select className={`${inputCls} h-7 w-auto text-xs`} value={lead ?? ""} onChange={(e) => { setLead(e.target.value || null); setSaved(false); }}>
+          <span className="text-muted-foreground">Lead:</span>
+          <select className={cn(inputCls, "h-7 w-auto text-xs")} value={lead ?? ""} onChange={(e) => { setLead(e.target.value || null); setSaved(false); }}>
             <option value="">First selected</option>
             {sel.map((s) => <option key={s} value={s}>{members.find((m) => m.id === s)?.name}</option>)}
           </select>
@@ -71,8 +74,10 @@ const SCORES = [
   ["scorePrice", "Price position"], ["scoreCapacity", "Team capacity"],
 ] as const;
 
-export function Scorecard({ id, values, disabled }: { id: string; values: Record<string, number | string | null>; disabled?: boolean }) {
+export function Scorecard({ id, values, disabled, noBidReasons = [], noBidOther }: { id: string; values: Record<string, number | string | null>; disabled?: boolean; noBidReasons?: string[]; noBidOther?: string | null }) {
   const [state, action, pending] = useActionState(saveScorecard.bind(null, id), undefined);
+  const [decision, setDecision] = useState(String(values.decision ?? "UNDECIDED"));
+  const [reasons, setReasons] = useState<string[]>(noBidReasons);
   return (
     <form action={action} className="space-y-4">
       <fieldset disabled={disabled} className="grid gap-3 sm:grid-cols-5">
@@ -87,20 +92,38 @@ export function Scorecard({ id, values, disabled }: { id: string; values: Record
       </fieldset>
       <fieldset disabled={disabled} className="grid gap-3 sm:grid-cols-[200px_1fr]">
         <Field label="Decision">
-          <select name="decision" defaultValue={String(values.decision ?? "UNDECIDED")} className={inputCls}>
+          <select name="decision" value={decision} onChange={(e) => setDecision(e.target.value)} className={inputCls}>
             <option value="UNDECIDED">Undecided</option><option value="PURSUE">Pursue</option><option value="NO_BID">No bid</option>
           </select>
         </Field>
-        <Field label="Why" hint="Required once you decide. This is what win/loss reporting learns from.">
-          <textarea name="decisionRationale" defaultValue={String(values.decisionRationale ?? "")} rows={2} className={`${inputCls} h-auto py-2`} maxLength={5000} />
+        <Field label="Why" hint={decision === "NO_BID" ? "Optional extra detail." : "Required to pursue. This is what win/loss reporting learns from."}>
+          <textarea name="decisionRationale" defaultValue={String(values.decisionRationale ?? "")} rows={2} className={cn(inputCls, "h-auto py-2")} maxLength={5000} />
         </Field>
       </fieldset>
+      {decision === "NO_BID" && (
+        <fieldset disabled={disabled} className="space-y-2">
+          <legend className="text-sm font-medium">No-bid reasons <span className="font-normal text-muted-foreground">(pick all that apply)</span></legend>
+          <div className="flex flex-wrap gap-1.5">
+            {NO_BID_REASONS.map((r) => {
+              const on = reasons.includes(r.key);
+              return (
+                <label key={r.key} className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs focus-within:ring-2 focus-within:ring-primary ${on ? "border-primary bg-primary/10 font-medium" : "border-border text-muted-foreground"}`}>
+                  <input type="checkbox" name="noBidReasons" value={r.key} checked={on} className="sr-only"
+                    onChange={() => setReasons((x) => (on ? x.filter((k) => k !== r.key) : [...x, r.key]))} />
+                  {r.label}
+                </label>
+              );
+            })}
+          </div>
+          {reasons.includes("OTHER") && <input name="noBidOther" defaultValue={noBidOther ?? ""} placeholder="What's the other reason?" className={inputCls} maxLength={1000} required />}
+        </fieldset>
+      )}
       {!disabled && <div className="flex items-center gap-3"><Button variant="primary" disabled={pending}>Save scorecard</Button><Msg s={state} /></div>}
     </form>
   );
 }
 
-export function OutcomeForm({ id, values }: { id: string; values: { outcomeReason: string | null; awardedTo: string | null; awardValue: number | null; stage: Stage } }) {
+export function OutcomeForm({ id, values }: { id: string; values: { outcomeReason: string | null; awardedTo: string | null; awardValue: number | null; stage: Stage; lessonsLearned?: string | null } }) {
   const [state, action, pending] = useActionState(recordOutcome.bind(null, id), undefined);
   return (
     <form action={action} className="grid gap-3 sm:grid-cols-4">
@@ -113,8 +136,11 @@ export function OutcomeForm({ id, values }: { id: string; values: { outcomeReaso
       <Field label="Award value"><input name="awardValue" defaultValue={values.awardValue ?? ""} className={inputCls} /></Field>
       <div />
       <Field label="Why we won or lost *" className="sm:col-span-4">
-        <textarea name="outcomeReason" defaultValue={values.outcomeReason ?? ""} rows={3} className={`${inputCls} h-auto py-2`} required maxLength={5000}
+        <textarea name="outcomeReason" defaultValue={values.outcomeReason ?? ""} rows={3} className={cn(inputCls, "h-auto py-2")} required maxLength={5000}
           placeholder="e.g. Lost on price: incumbent bid 18% lower. Won: only bidder with on-net fiber at 3 of 4 sites." />
+      </Field>
+      <Field label="Lessons learned" className="sm:col-span-4" hint="What would we do differently next time?">
+        <textarea name="lessonsLearned" defaultValue={values.lessonsLearned ?? ""} rows={2} className={cn(inputCls, "h-auto py-2")} maxLength={10000} />
       </Field>
       <div className="flex items-center gap-3 sm:col-span-4"><Button variant="primary" disabled={pending}>Record outcome</Button><Msg s={state} /></div>
     </form>
@@ -125,7 +151,7 @@ export function NoteForm({ id }: { id: string }) {
   const [state, action, pending] = useActionState(addNote.bind(null, id), undefined);
   return (
     <form action={action} className="space-y-2">
-      <textarea name="body" rows={3} className={`${inputCls} h-auto py-2`} placeholder="Add a note for the team…" maxLength={10000} required />
+      <textarea name="body" rows={3} className={cn(inputCls, "h-auto py-2")} placeholder="Add a note for the team…" maxLength={10000} required />
       <div className="flex items-center gap-3"><Button disabled={pending}>Add note</Button><Msg s={state} /></div>
     </form>
   );
@@ -137,7 +163,7 @@ export function UploadForm({ id, maxMb }: { id: string; maxMb: number }) {
     <form action={action} className="flex flex-wrap items-center gap-3">
       <input type="file" name="files" multiple accept=".pdf,.docx,.xlsx,.pptx,.doc,.xls,.zip,.txt,.csv,.png,.jpg,.jpeg" className="text-sm" />
       <Button disabled={pending}>{pending ? <Loader2 size={14} className="animate-spin" /> : <UploadCloud size={14} />} Upload</Button>
-      <span className="text-xs text-fg-muted">PDF, Office, ZIP, text or images, up to {maxMb} MB each. Every file is type-checked and virus-scanned.</span>
+      <span className="text-xs text-muted-foreground">PDF, Office, ZIP, text or images, up to {maxMb} MB each. Every file is type-checked and virus-scanned.</span>
       <Msg s={state} />
     </form>
   );
@@ -155,10 +181,11 @@ export function DocActions({ docId, canCopy, driveUrl, driveError }: { docId: st
           Copy to Drive
         </Button>
       ) : null}
-      <Button className="h-7 text-xs" variant="ghost" aria-label="Delete document" disabled={pending}
-        onClick={() => { if (confirm("Delete this document from the dashboard? The Drive copy is moved to trash.")) start(() => deleteDocument(docId)); }}>
-        <Trash2 size={13} />
-      </Button>
+      <Confirm title="Delete this document?" description="It is removed from the dashboard and its Drive copy is moved to trash." onConfirm={() => start(() => deleteDocument(docId))}>
+        <Button className="h-7 text-xs" variant="ghost" aria-label="Delete document" disabled={pending}>
+          <Trash2 size={13} />
+        </Button>
+      </Confirm>
       {s && <Msg s={s} />}
     </div>
   );
@@ -167,7 +194,7 @@ export function DocActions({ docId, canCopy, driveUrl, driveError }: { docId: st
 export function WorkspaceButtons({ id, hasDue, folderUrl, connected }: { id: string; hasDue: boolean; folderUrl: string | null; connected: boolean }) {
   const [pending, start] = useTransition();
   const [s, setS] = useState<ActionState & { url?: string }>();
-  if (!connected) return <p className="text-xs text-fg-muted">Connect Google Workspace in your profile to use Drive, Calendar, Meet and Gemini notes from here.</p>;
+  if (!connected) return <p className="text-xs text-muted-foreground">Connect Google Workspace in your profile to use Drive, Calendar, Meet and Gemini notes from here.</p>;
   return (
     <div className="flex flex-wrap items-center gap-2">
       {folderUrl ? (
@@ -187,9 +214,9 @@ export function ReviewScheduler({ id }: { id: string }) {
   return (
     <form action={action} className="flex flex-wrap items-end gap-2">
       <input type="hidden" name="tz" value={tz} />
-      <Field label="Bid/no-bid review"><input type="datetime-local" name="start" required className={`${inputCls} w-auto`} /></Field>
+      <Field label="Bid/no-bid review"><input type="datetime-local" name="start" required className={cn(inputCls, "w-auto")} /></Field>
       <Field label="Length">
-        <select name="minutes" defaultValue="30" className={`${inputCls} w-auto`}><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option></select>
+        <select name="minutes" defaultValue="30" className={cn(inputCls, "w-auto")}><option value="30">30 min</option><option value="45">45 min</option><option value="60">1 hour</option></select>
       </Field>
       <Button disabled={pending}><Video size={14} /> Schedule with owners</Button>
       <Msg s={state} />
@@ -206,10 +233,10 @@ export function GeminiNotes({ id }: { id: string }) {
       <Button disabled={pending} onClick={() => start(async () => { const r = await findMeetingNotes(id); if (r.ok) setList(r.notes); else setS({ error: r.error }); })}>
         Find Gemini meeting notes for this deal
       </Button>
-      {list && !list.length && <p className="text-xs text-fg-muted">No notes docs mention this solicitation number.</p>}
+      {list && !list.length && <p className="text-xs text-muted-foreground">No notes docs mention this solicitation number.</p>}
       {list?.map((n) => (
         <div key={n.id} className="flex items-center justify-between gap-2 rounded-md border border-border px-3 py-2 text-sm">
-          <span>{n.name}{n.modified && <span className="ml-2 text-xs text-fg-muted">{n.modified.slice(0, 10)}</span>}</span>
+          <span>{n.name}{n.modified && <span className="ml-2 text-xs text-muted-foreground">{n.modified.slice(0, 10)}</span>}</span>
           <Button className="h-7 text-xs" disabled={pending} onClick={() => start(async () => setS(await importMeetingNotes(id, n.id, n.name)))}>Add to deal</Button>
         </div>
       ))}

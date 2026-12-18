@@ -38,9 +38,9 @@ export default async function Storage() {
         <Card>
           <CardHeader title="AI model policy" description="Set by the server admin. Deal data only goes to approved providers and models." />
           <dl className="grid gap-2 px-5 pb-4 text-sm md:grid-cols-3">
-            <div><dt className="text-fg-muted">Providers</dt><dd>{policy.providers.join(", ")}</dd></div>
-            <div><dt className="text-fg-muted">Text models</dt><dd><code>{policy.textModels}</code></dd></div>
-            <div><dt className="text-fg-muted">Embedding models</dt><dd><code>{policy.embedModels}</code></dd></div>
+            <div><dt className="text-muted-foreground">Providers</dt><dd>{policy.providers.join(", ")}</dd></div>
+            <div><dt className="text-muted-foreground">Text models</dt><dd><code>{policy.textModels}</code></dd></div>
+            <div><dt className="text-muted-foreground">Embedding models</dt><dd><code>{policy.embedModels}</code></dd></div>
           </dl>
         </Card>
         <Card>
@@ -48,11 +48,11 @@ export default async function Storage() {
           <ul className="px-5 pb-4 text-sm">
             {failed.map((j) => (
               <li key={j.id} className="flex items-center justify-between gap-3 border-t border-border py-2">
-                <div className="min-w-0"><div className="font-medium">{j.kind}</div><div className="truncate text-xs text-fg-muted">{dateTime(j.updatedAt)} · {j.lastError?.slice(0, 200)}</div></div>
+                <div className="min-w-0"><div className="font-medium">{j.kind}</div><div className="truncate text-xs text-muted-foreground">{dateTime(j.updatedAt)} · {j.lastError?.slice(0, 200)}</div></div>
                 <RetryJob id={j.id} />
               </li>
             ))}
-            {!failed.length && <li className="text-fg-muted">None.</li>}
+            {!failed.length && <li className="text-muted-foreground">None.</li>}
           </ul>
         </Card>
       </div>

@@ -8,7 +8,7 @@ import { dbSchema } from "./db-url";
  * through here so a Google outage never blocks or loses a user's edit. Run the worker with
  * `pnpm worker` or call POST /api/cron/jobs on a schedule.
  */
-export type JobKind = "sheet.upsert" | "sheet.reconcile" | "drive.syncDoc" | "embed.deal";
+export type JobKind = "sheet.upsert" | "sheet.reconcile" | "drive.syncDoc" | "embed.deal" | "notify.newNotice" | "drive.bidFolders" | "outcomes.scan";
 
 export async function enqueue(kind: JobKind, payload: Prisma.InputJsonValue = {}, dedupeKey?: string, delayMs = 0) {
   if (dedupeKey) {

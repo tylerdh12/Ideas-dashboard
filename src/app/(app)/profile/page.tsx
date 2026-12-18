@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Card, CardHeader, LinkButton, PageHeader } from "@/components/ui";
-import { AiSettingsForm, DigestToggle, RevokeToken, TeamLink, TokenCreator, WorkspacesForm } from "@/components/profile/forms";
+import { AiSettingsForm, DigestToggle, NewNoticeToggle, RevokeToken, TeamLink, TokenCreator, WorkspacesForm } from "@/components/profile/forms";
 import { aiEnabled, orgDefaultAvailable } from "@/lib/ai";
 import { allowedProviders, embedModelAllowed, modelAllowed, WORKSPACES_EMBED_MODELS, WORKSPACES_TEXT_MODELS } from "@/lib/ai/policy";
 import { can, requirePageRole } from "@/lib/auth";
@@ -17,7 +17,7 @@ export default async function Profile() {
     db.userIntegration.findUnique({ where: { userId_kind: { userId: user.id, kind: "WORKSPACES_DRIVE" } }, select: { tokenLast4: true } }),
     db.apiToken.findMany({ where: { userId: user.id, revokedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } }),
     db.teamMember.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    db.user.findUniqueOrThrow({ where: { id: user.id }, select: { digestOptIn: true, teamMemberId: true } }),
+    db.user.findUniqueOrThrow({ where: { id: user.id }, select: { digestOptIn: true, newNoticeEmail: true, teamMemberId: true } }),
   ]);
   const editor = can(user.role, "EDITOR");
   const policy = {
@@ -45,6 +45,7 @@ export default async function Profile() {
           <WorkspacesForm connected={!!ws} last4={ws?.tokenLast4 ?? null} available={!!env.WORKSPACES_ACTIONS_URL} />
           <CardHeader title="Daily digest" />
           <DigestToggle on={me.digestOptIn} canSend={!!ws && !!me.teamMemberId} />
+          <NewNoticeToggle on={me.newNoticeEmail} canSend={!!ws} />
         </Card>
 
         {editor && (
@@ -56,18 +57,18 @@ export default async function Profile() {
             <ul className="px-5 pb-5 text-sm">
               {tokens.map((t) => (
                 <li key={t.id} className="flex items-center justify-between border-t border-border py-2">
-                  <span><span className="font-medium">{t.name}</span> <code className="text-xs text-fg-muted">{t.prefix}…</code></span>
-                  <span className="flex items-center gap-3 text-xs text-fg-muted">
+                  <span><span className="font-medium">{t.name}</span> <code className="text-xs text-muted-foreground">{t.prefix}…</code></span>
+                  <span className="flex items-center gap-3 text-xs text-muted-foreground">
                     {t.lastUsedAt ? `used ${dateTime(t.lastUsedAt)}` : "never used"} · expires {date(t.expiresAt)}
                     <RevokeToken id={t.id} />
                   </span>
                 </li>
               ))}
-              {!tokens.length && <li className="text-fg-muted">No active tokens.</li>}
+              {!tokens.length && <li className="text-muted-foreground">No active tokens.</li>}
             </ul>
           </Card>
         )}
-        <p className="text-xs text-fg-muted">See what changed and who did it in the <Link className="underline" href="/admin/audit">audit log</Link> (admins).</p>
+        <p className="text-xs text-muted-foreground">See what changed and who did it in the <Link className="underline" href="/admin/audit">audit log</Link> (admins).</p>
       </div>
     </>
   );

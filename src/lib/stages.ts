@@ -43,3 +43,24 @@ export const STAGE_GROUPS: Record<string, { label: string; stages: Stage[] }> = 
 export function isStage(v: string): v is Stage {
   return (STAGES as string[]).includes(v);
 }
+
+/**
+ * The proposal team's four process phases (Oct 27), mapped onto our stages so both views agree.
+ * The government's own phase (RFI, draft, final...) is a separate field, `solicitationPhase`.
+ */
+export const PHASES: { key: string; label: string; stages: Stage[] }[] = [
+  { key: "intake", label: "Intake & disbursement", stages: ["NEW"] },
+  { key: "decision", label: "Bid / no-bid", stages: ["UNDER_REVIEW", "STRATEGY"] },
+  { key: "alignment", label: "Alignment & deliverables", stages: ["PURSUING", "BID_PREP"] },
+  { key: "submission", label: "Submission & award", stages: ["SUBMITTED", "WON", "LOST"] },
+  { key: "closed", label: "Closed", stages: ["ARCHIVED"] },
+];
+export const phaseOf = (s: Stage) => PHASES.find((p) => p.stages.includes(s))!;
+
+export const SOLICITATION_PHASES = [
+  { key: "RFI", label: "RFI" },
+  { key: "DRAFT", label: "Draft" },
+  { key: "FINAL", label: "Final" },
+  { key: "NEGOTIATION", label: "Negotiation" },
+  { key: "EVALUATION", label: "Evaluation" },
+] as const;

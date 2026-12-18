@@ -51,6 +51,28 @@ export const OutlineSchema = z.object({
   complianceChecklist: z.array(z.string()),
 });
 
+/** Intake details the team wants pulled from the notice text (Carrie, Jul 16 - Dec 1). Always reviewed by a person. */
+export const DetailsSchema = z.object({
+  userAgency: z.string().nullable().describe("The agency that will USE the service, which can differ from the procuring agency (e.g. DISA buys for the Army)"),
+  userAgencyReason: z.string().describe("Which words in the data show this, or 'unclear'"),
+  locations: z.array(z.object({
+    base: z.string().nullable().describe("Base, installation, building or site name"),
+    city: z.string().nullable(),
+    state: z.string().nullable().describe("Two-letter US state, or country if OCONUS"),
+    clear: z.boolean().describe("false when the address is partial or ambiguous"),
+  })).describe("Each service location mentioned; empty if none"),
+  suggestedOwner: z.string().nullable().describe("One name from the team list, or null"),
+  ownerReason: z.string().describe("Why this person: agency or service history from the list"),
+  lpta: z.boolean().nullable().describe("Lowest price technically acceptable evaluation, if stated"),
+  eInvoicing: z.boolean().nullable().describe("G-Invoicing or other e-invoicing required, if stated"),
+  setAside: z.string().nullable().describe("Set-aside type if stated (e.g. 8(a), SDVOSB), else null"),
+});
+
+export const details = (p: LlmProvider, deal: string, team: string) =>
+  gen(p, DetailsSchema, "intake_details", `${deal}\n\n${historyBlock(team)}\n\nFrom the deal data, identify the user agency, the service
+locations, and the quick-sort flags. Then suggest an owner using ONLY names from the team list in the history
+block, based on which agencies and services each person has handled. If nothing points to anyone, return null.`, "fast");
+
 export const FilterSchema = z.object({
   q: z.string().nullable(),
   stage: z.enum(["NEW", "UNDER_REVIEW", "STRATEGY", "PURSUING", "BID_PREP", "SUBMITTED", "WON", "LOST", "ARCHIVED", "active", "open", "pursuits", "closed"]).nullable(),

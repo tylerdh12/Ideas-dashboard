@@ -29,8 +29,8 @@ export default async function Pipeline({ searchParams }: PageProps<"/pipeline">)
   return (
     <>
       <PageHeader title="Pipeline" description="Drag a deal to move it to another stage. Every move is recorded in its history."
-        actions={<a href={showClosed ? "/pipeline" : "/pipeline?closed=1"} className="text-sm text-fg-muted underline">{showClosed ? "Hide lost & archived" : "Show lost & archived"}</a>} />
-      <FilterBar members={options.members} agencies={options.agencies} count={rows.length} total={all.length} showStage={false} />
+        actions={<a href={showClosed ? "/pipeline" : "/pipeline?closed=1"} className="text-sm text-muted-foreground underline">{showClosed ? "Hide lost & archived" : "Show lost & archived"}</a>} />
+      <FilterBar members={options.members} agencies={options.agencies} accounts={options.accounts} count={rows.length} total={all.length} showStage={false} />
       <Kanban stages={stages} cards={cards} totals={totals} canEdit={can(user?.role, "EDITOR")} />
     </>
   );

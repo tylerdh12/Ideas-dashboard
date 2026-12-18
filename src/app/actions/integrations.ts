@@ -9,10 +9,12 @@ import { db } from "@/lib/db";
 import { env } from "@/lib/env";
 import { rateLimit } from "@/lib/rate-limit";
 import { ensureWorkspacesFolder, syncDocument } from "@/lib/drive-sync";
-import { workspacesCalendar, workspacesDrive, workspacesIdentity, workspacesSlides, workspacesToken, WorkspacesError } from "@/lib/workspaces";
+import { workspacesCalendar, workspacesDrive, workspacesGmail, workspacesIdentity, workspacesSlides, workspacesToken, WorkspacesError } from "@/lib/workspaces";
 import { loadAllOpportunities } from "@/lib/data";
 import { byAgency, winRate, coverageByOwner, sumValue, OPEN_STAGES } from "@/lib/metrics";
 import type { ActionState } from "./opportunity";
+import { DEFAULT_TEMPLATES, fillTemplate, parseRecipients } from "@/lib/templates";
+import { money } from "@/lib/format";
 
 const workspacesOn = () => Boolean(env.WORKSPACES_ACTIONS_URL);
 
@@ -49,7 +51,7 @@ export async function saveWorkspacesToken(_: ActionState, fd: FormData): Promise
 export async function removeWorkspacesToken() {
   const user = await requireRole("VIEWER");
   await db.userIntegration.deleteMany({ where: { userId: user.id, kind: "WORKSPACES_DRIVE" } });
-  await db.user.update({ where: { id: user.id }, data: { digestOptIn: false } });
+  await db.user.update({ where: { id: user.id }, data: { digestOptIn: false, newNoticeEmail: false } });
   await audit({ actorId: user.id, action: "integration.disconnect", entityType: "User", entityId: user.id, summary: "Removed Workspaces token" });
   revalidatePath("/profile");
 }
@@ -58,6 +60,14 @@ export async function setDigest(on: boolean) {
   const user = await requireRole("VIEWER");
   if (on) await tokenOrError(user.id);
   await db.user.update({ where: { id: user.id }, data: { digestOptIn: on } });
+  revalidatePath("/profile");
+}
+
+/** Opt-in: email me when a new IDEAS notice comes in (Carrie, Aug 5). Sent from my own Gmail to me only. */
+export async function setNewNoticeEmail(on: boolean) {
+  const user = await requireRole("VIEWER");
+  if (on) await tokenOrError(user.id);
+  await db.user.update({ where: { id: user.id }, data: { newNoticeEmail: on } });
   revalidatePath("/profile");
 }
 
@@ -221,6 +231,36 @@ export async function importMeetingNotes(opportunityId: string, fileId: string, 
     await audit({ actorId: user.id, action: "note.import", entityType: "Opportunity", entityId: opportunityId, summary: "Imported Gemini meeting notes" });
     revalidatePath(`/opportunities/${opportunityId}`);
     return { ok: true, message: "Notes added to the deal" };
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+/**
+ * Hand-off email to Sales or Contracts (Jul 10). Created as a draft in the person's own Gmail so they
+ * review and send it themselves. Only the deal's ID, title, agency, dates, value and owners go in it.
+ */
+export async function draftHandoff(opportunityId: string, templateKey: string): Promise<ActionState & { url?: string }> {
+  const user = await requireRole("EDITOR");
+  if (!rateLimit(`handoff:${user.id}`, 10, 60_000)) return { error: "Too many drafts. Wait a minute." };
+  const tpl = (await db.emailTemplate.findUnique({ where: { key: templateKey } })) ?? DEFAULT_TEMPLATES.find((t) => t.key === templateKey);
+  if (!tpl) return { error: "Unknown template" };
+  const to = parseRecipients([tpl.to, tpl.cc].filter(Boolean).join(","));
+  if (!to || !to.length) return { error: `Set the recipients for "${tpl.name}" in Admin > Email templates first.` };
+  try {
+    const token = await tokenOrError(user.id);
+    const d = await db.opportunity.findUniqueOrThrow({ where: { id: opportunityId }, include: { agency: true, owners: { include: { teamMember: true } } } });
+    const day = (x: Date | null) => (x ? x.toISOString().slice(0, 10) : "");
+    const vars = {
+      ideasId: d.ideasId, title: d.title, agency: d.agency?.name ?? "", userAgency: d.userAgency ?? "", dueDate: day(d.dueDate), internalDueDate: day(d.internalDueDate),
+      value: d.estimatedValue == null ? "" : money(Number(d.estimatedValue)), owners: d.owners.map((o) => o.teamMember.name).join(", "),
+      link: env.APP_URL ? `${env.APP_URL}/opportunities/${d.id}` : "", crmOpportunityId: d.crmOpportunityId ?? "", senderName: user.name ?? user.email,
+    };
+    await workspacesGmail.draft(token, to.join(", "), fillTemplate(tpl.subject, vars), fillTemplate(tpl.body, vars));
+    if (tpl.marksSentToSales && d.salesAck === "NOT_SENT") await db.opportunity.update({ where: { id: d.id }, data: { salesAck: "PENDING", sentToSalesAt: new Date() } });
+    await audit({ actorId: user.id, action: "handoff.draft", entityType: "Opportunity", entityId: d.id, summary: `Drafted "${tpl.name}" email to ${to.length} recipient(s)` });
+    revalidatePath(`/opportunities/${d.id}`);
+    return { ok: true, message: "Draft created in your Gmail. Review and send it from there.", url: "https://mail.google.com/mail/u/0/#drafts" };
   } catch (e) {
     return fail(e);
   }

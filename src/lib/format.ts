@@ -1,8 +1,6 @@
 import { differenceInCalendarDays, format } from "date-fns";
 
-export function cn(...parts: (string | false | null | undefined)[]) {
-  return parts.filter(Boolean).join(" ");
-}
+export { cn } from "./utils";
 
 /** Money. null/undefined means unknown and renders as an em dash, never $0. */
 export function money(v: number | null | undefined, opts: { compact?: boolean } = {}) {

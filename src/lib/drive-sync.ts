@@ -33,8 +33,13 @@ export async function ensureWorkspacesFolder(opportunityId: string, token: strin
 }
 
 export async function syncDocument(documentId: string, userId: string) {
-  const doc = await db.document.findUnique({ where: { id: documentId }, include: { opportunity: { select: { id: true, ideasId: true } } } });
+  const doc = await db.document.findUnique({ where: { id: documentId }, include: { opportunity: { select: { id: true, ideasId: true, containsCui: true } } } });
   if (!doc || doc.driveFileId) return;
+  // CUI never goes to Drive, where Gemini can read it (Tyler, Dec 1).
+  if (doc.cui || doc.opportunity.containsCui) {
+    await db.document.update({ where: { id: documentId }, data: { driveError: "Marked CUI: not copied to Drive" } });
+    return;
+  }
   const token = await workspacesToken(userId);
   if (!token) {
     await db.document.update({ where: { id: documentId }, data: { driveError: "Uploader has no Workspaces token. Use Copy to Drive." } });
