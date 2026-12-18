@@ -3,7 +3,7 @@
 All notable changes to the IDEAS Dashboard. Versions follow [semantic versioning](https://semver.org).
 Production runs releases cut from `main` (see [docs/DEPLOY.md](docs/DEPLOY.md)).
 
-## [1.0.1] - Unreleased
+## [1.0.1] - 2026-12-18
 
 ### Fixed
 - Marking a document or a whole deal as CUI now trashes its existing Google Drive copies (with the
