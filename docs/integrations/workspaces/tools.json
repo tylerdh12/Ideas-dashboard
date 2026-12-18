@@ -1,0 +1,1351 @@
+[
+  {
+    "name": "gdrive_search",
+    "service": "gdrive",
+    "title": "Search Drive",
+    "risk": "read",
+    "description": "Find files in Google Drive by name or content. Returns file IDs to use with other tools.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Search text (file name or content)."
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Max results.",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gdrive_read",
+    "service": "gdrive",
+    "title": "Read file",
+    "risk": "read",
+    "description": "Read a Drive file's content. Google Docs export as plain text, Sheets as CSV.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file_id": {
+          "type": "string",
+          "description": "Drive file ID."
+        }
+      },
+      "required": [
+        "file_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gdrive_list_folder",
+    "service": "gdrive",
+    "title": "List folder",
+    "risk": "read",
+    "description": "List the files inside a Drive folder. Use folder_id=root for My Drive.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "folder_id": {
+          "type": "string",
+          "description": "Folder ID, or 'root'.",
+          "default": "root"
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Max results.",
+          "minimum": 1,
+          "maximum": 200,
+          "default": 50
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gdrive_create_folder",
+    "service": "gdrive",
+    "title": "Create folder",
+    "risk": "write",
+    "description": "Create a new folder in Drive, optionally inside a parent folder. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Folder name.",
+          "minLength": 1
+        },
+        "parent_id": {
+          "type": "string",
+          "description": "Parent folder ID. Omit for My Drive root."
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gdrive_create_doc",
+    "service": "gdrive",
+    "title": "Create Google Doc in folder",
+    "risk": "write",
+    "description": "Create a new Google Doc with optional content, optionally inside a folder. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Document title.",
+          "minLength": 1
+        },
+        "content": {
+          "type": "string",
+          "description": "Initial plain-text content."
+        },
+        "parent_id": {
+          "type": "string",
+          "description": "Folder ID to create the doc in."
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gdrive_append_doc",
+    "service": "gdrive",
+    "title": "Append to Doc",
+    "risk": "write",
+    "description": "Append text to the end of an existing Google Doc. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file_id": {
+          "type": "string",
+          "description": "Google Doc file ID."
+        },
+        "text": {
+          "type": "string",
+          "description": "Text to append."
+        }
+      },
+      "required": [
+        "file_id",
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gdrive_share",
+    "service": "gdrive",
+    "title": "Share file",
+    "risk": "external",
+    "description": "Share a Drive file with a person, or make it available to anyone with the link (omit email). This changes who can see data: always confirm with the user. [external] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file_id": {
+          "type": "string",
+          "description": "Drive file ID."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email of the person to share with. Omit for anyone-with-link.",
+          "format": "email"
+        },
+        "role": {
+          "type": "string",
+          "description": "Access level. ASSUMED values follow the Drive API: reader, commenter, writer.",
+          "enum": [
+            "reader",
+            "commenter",
+            "writer"
+          ]
+        }
+      },
+      "required": [
+        "file_id",
+        "role"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gdrive_move",
+    "service": "gdrive",
+    "title": "Move file",
+    "risk": "write",
+    "description": "Move a file to another folder. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file_id": {
+          "type": "string",
+          "description": "Drive file ID."
+        },
+        "new_folder_id": {
+          "type": "string",
+          "description": "Destination folder ID."
+        },
+        "old_folder_id": {
+          "type": "string",
+          "description": "Current folder ID (removes the file from it)."
+        }
+      },
+      "required": [
+        "file_id",
+        "new_folder_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gdrive_copy",
+    "service": "gdrive",
+    "title": "Copy file",
+    "risk": "write",
+    "description": "Copy a file, optionally renaming it and placing it in a folder. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file_id": {
+          "type": "string",
+          "description": "Drive file ID to copy."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name for the copy."
+        },
+        "parent_id": {
+          "type": "string",
+          "description": "Folder ID for the copy."
+        }
+      },
+      "required": [
+        "file_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gdrive_trash",
+    "service": "gdrive",
+    "title": "Trash file",
+    "risk": "destructive",
+    "description": "Move a file to the Drive trash. Always confirm with the user first. [destructive] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file_id": {
+          "type": "string",
+          "description": "Drive file ID."
+        }
+      },
+      "required": [
+        "file_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gdocs_read",
+    "service": "gdocs",
+    "title": "Read Doc",
+    "risk": "read",
+    "description": "Return the full body of a Google Doc as plain text (tables flattened).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string",
+          "description": "Google Doc ID."
+        }
+      },
+      "required": [
+        "document_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gdocs_create",
+    "service": "gdocs",
+    "title": "Create Doc",
+    "risk": "write",
+    "description": "Create a new Google Doc in My Drive, optionally pre-filled with content. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Document title.",
+          "minLength": 1
+        },
+        "content": {
+          "type": "string",
+          "description": "Initial plain-text content."
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gdocs_append",
+    "service": "gdocs",
+    "title": "Append to Doc",
+    "risk": "write",
+    "description": "Add text to the end of a Google Doc. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string",
+          "description": "Google Doc ID."
+        },
+        "text": {
+          "type": "string",
+          "description": "Text to append."
+        }
+      },
+      "required": [
+        "document_id",
+        "text"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gdocs_replace_text",
+    "service": "gdocs",
+    "title": "Find and replace in Doc",
+    "risk": "write",
+    "description": "Find and replace text everywhere in a Google Doc. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "document_id": {
+          "type": "string",
+          "description": "Google Doc ID."
+        },
+        "find": {
+          "type": "string",
+          "description": "Text to find.",
+          "minLength": 1
+        },
+        "replace": {
+          "type": "string",
+          "description": "Replacement text (may be empty)."
+        },
+        "match_case": {
+          "type": "boolean",
+          "description": "Case-sensitive match.",
+          "default": false
+        }
+      },
+      "required": [
+        "document_id",
+        "find",
+        "replace"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gsheets_info",
+    "service": "gsheets",
+    "title": "Spreadsheet info",
+    "risk": "read",
+    "description": "Call this first. Returns tab names, sheet IDs and sizes for a spreadsheet.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "spreadsheet_id": {
+          "type": "string",
+          "description": "Spreadsheet ID."
+        }
+      },
+      "required": [
+        "spreadsheet_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gsheets_read",
+    "service": "gsheets",
+    "title": "Read range",
+    "risk": "read",
+    "description": "Read an A1 range (e.g. Sheet1!A1:D50) as CSV, or every tab when range is omitted. render=unformatted gives plain numbers to calculate with.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "spreadsheet_id": {
+          "type": "string",
+          "description": "Spreadsheet ID."
+        },
+        "range": {
+          "type": "string",
+          "description": "A1 range, e.g. Sheet1!A1:D50. Omit to read every tab."
+        },
+        "render": {
+          "type": "string",
+          "description": "Value rendering.",
+          "enum": [
+            "formatted",
+            "unformatted",
+            "formula"
+          ]
+        },
+        "max_rows": {
+          "type": "integer",
+          "description": "Row cap.",
+          "minimum": 1,
+          "maximum": 10000,
+          "default": 500
+        }
+      },
+      "required": [
+        "spreadsheet_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gsheets_create",
+    "service": "gsheets",
+    "title": "Create spreadsheet",
+    "risk": "write",
+    "description": "Create a new spreadsheet, optionally pre-filled with a 2-D array of values. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Spreadsheet title.",
+          "minLength": 1
+        },
+        "sheet_title": {
+          "type": "string",
+          "description": "Name of the first tab."
+        },
+        "values": {
+          "type": "array",
+          "description": "Rows of cell values, e.g. [[\"Month\",\"Rev\"],[\"Jan\",100]].",
+          "items": {
+            "type": "array",
+            "items": {}
+          }
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gsheets_update",
+    "service": "gsheets",
+    "title": "Overwrite range",
+    "risk": "write",
+    "description": "Overwrite a range with a 2-D array of values. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "spreadsheet_id": {
+          "type": "string",
+          "description": "Spreadsheet ID."
+        },
+        "range": {
+          "type": "string",
+          "description": "A1 range to write, e.g. Sheet1!A1."
+        },
+        "values": {
+          "type": "array",
+          "description": "Rows of cell values.",
+          "items": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "raw": {
+          "type": "boolean",
+          "description": "Store values literally instead of USER_ENTERED.",
+          "default": false
+        }
+      },
+      "required": [
+        "spreadsheet_id",
+        "range",
+        "values"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gsheets_append",
+    "service": "gsheets",
+    "title": "Append rows",
+    "risk": "write",
+    "description": "Add rows after the last row of a range/table. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "spreadsheet_id": {
+          "type": "string",
+          "description": "Spreadsheet ID."
+        },
+        "range": {
+          "type": "string",
+          "description": "A1 range identifying the table, e.g. Log!A1."
+        },
+        "values": {
+          "type": "array",
+          "description": "Rows to append.",
+          "items": {
+            "type": "array",
+            "items": {}
+          }
+        },
+        "raw": {
+          "type": "boolean",
+          "description": "Store values literally instead of USER_ENTERED.",
+          "default": false
+        }
+      },
+      "required": [
+        "spreadsheet_id",
+        "range",
+        "values"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gsheets_add_tab",
+    "service": "gsheets",
+    "title": "Add tab",
+    "risk": "write",
+    "description": "Add a new tab to a spreadsheet. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "spreadsheet_id": {
+          "type": "string",
+          "description": "Spreadsheet ID."
+        },
+        "title": {
+          "type": "string",
+          "description": "New tab name.",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "spreadsheet_id",
+        "title"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gslides_read",
+    "service": "gslides",
+    "title": "Read deck",
+    "risk": "read",
+    "description": "Every slide in order with slide IDs: text, tables row by row, speaker notes and linked charts.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "presentation_id": {
+          "type": "string",
+          "description": "Presentation ID."
+        },
+        "first_slide": {
+          "type": "integer",
+          "description": "1-based slide to start from (for long decks).",
+          "minimum": 1
+        }
+      },
+      "required": [
+        "presentation_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gslides_create",
+    "service": "gslides",
+    "title": "Create deck",
+    "risk": "write",
+    "description": "Create a new, empty presentation in My Drive. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Presentation title.",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "title"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gslides_add_slide",
+    "service": "gslides",
+    "title": "Add slide",
+    "risk": "write",
+    "description": "Append a slide with an optional title and body. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "presentation_id": {
+          "type": "string",
+          "description": "Presentation ID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Slide title (layouts with a title placeholder only)."
+        },
+        "body": {
+          "type": "string",
+          "description": "Slide body text (layouts with a body placeholder only)."
+        },
+        "layout": {
+          "type": "string",
+          "description": "Slide layout.",
+          "enum": [
+            "TITLE_AND_BODY",
+            "TITLE",
+            "TITLE_ONLY",
+            "SECTION_HEADER",
+            "BLANK"
+          ],
+          "default": "TITLE_AND_BODY"
+        }
+      },
+      "required": [
+        "presentation_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gslides_replace_text",
+    "service": "gslides",
+    "title": "Find and replace in deck",
+    "risk": "write",
+    "description": "Replace placeholder text across every slide (template filling). [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "presentation_id": {
+          "type": "string",
+          "description": "Presentation ID."
+        },
+        "find": {
+          "type": "string",
+          "description": "Text to find, e.g. {{QUARTER}}.",
+          "minLength": 1
+        },
+        "replace": {
+          "type": "string",
+          "description": "Replacement text."
+        },
+        "match_case": {
+          "type": "boolean",
+          "description": "Case-sensitive match.",
+          "default": false
+        }
+      },
+      "required": [
+        "presentation_id",
+        "find",
+        "replace"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gmail_search",
+    "service": "gmail",
+    "title": "Search mail",
+    "risk": "read",
+    "description": "Search messages with Gmail query syntax (e.g. from:alice subject:report). Returns message IDs and snippets.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Gmail search query."
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Max results.",
+          "minimum": 1,
+          "maximum": 100,
+          "default": 20
+        }
+      },
+      "required": [
+        "query"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gmail_read",
+    "service": "gmail",
+    "title": "Read message",
+    "risk": "read",
+    "description": "Read the full body of a message.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "message_id": {
+          "type": "string",
+          "description": "Gmail message ID."
+        }
+      },
+      "required": [
+        "message_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gmail_list_labels",
+    "service": "gmail",
+    "title": "List labels",
+    "risk": "read",
+    "description": "List the user's Gmail labels and their IDs (needed for gmail_batch_modify).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gmail_send",
+    "service": "gmail",
+    "title": "Send email",
+    "risk": "external",
+    "description": "Send a plain-text email. Sends immediately and cannot be undone: always confirm recipients and text with the user. [external] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "to": {
+          "type": "string",
+          "description": "Recipient address(es), comma-separated."
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject line."
+        },
+        "body": {
+          "type": "string",
+          "description": "Plain-text body."
+        },
+        "cc": {
+          "type": "string",
+          "description": "CC address(es), comma-separated."
+        }
+      },
+      "required": [
+        "to",
+        "subject",
+        "body"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gmail_reply",
+    "service": "gmail",
+    "title": "Reply",
+    "risk": "external",
+    "description": "Reply to a message in the same thread. reply_all includes every original recipient. [external] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "message_id": {
+          "type": "string",
+          "description": "Message ID to reply to."
+        },
+        "body": {
+          "type": "string",
+          "description": "Plain-text reply body."
+        },
+        "reply_all": {
+          "type": "boolean",
+          "description": "Reply to all recipients.",
+          "default": false
+        }
+      },
+      "required": [
+        "message_id",
+        "body"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gmail_draft",
+    "service": "gmail",
+    "title": "Create draft",
+    "risk": "write",
+    "description": "Save a draft (not sent). Safe way to prepare an email for the user to review and send themselves. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "to": {
+          "type": "string",
+          "description": "Recipient address(es), comma-separated."
+        },
+        "subject": {
+          "type": "string",
+          "description": "Subject line."
+        },
+        "body": {
+          "type": "string",
+          "description": "Plain-text body."
+        },
+        "thread_id": {
+          "type": "string",
+          "description": "Thread ID to attach the draft to (for replies)."
+        }
+      },
+      "required": [
+        "subject",
+        "body"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gmail_label",
+    "service": "gmail",
+    "title": "Label message",
+    "risk": "write",
+    "description": "Add or remove labels on one message (e.g. mark done, archive by removing INBOX). [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "message_id": {
+          "type": "string",
+          "description": "Gmail message ID."
+        },
+        "add": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Labels to add."
+        },
+        "remove": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Labels to remove."
+        }
+      },
+      "required": [
+        "message_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gmail_batch_modify",
+    "service": "gmail",
+    "title": "Bulk label",
+    "risk": "write",
+    "description": "Add/remove label IDs on up to 1000 messages at once. Get label IDs from gmail_list_labels. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "ids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Message IDs (max 1000).",
+          "minItems": 1,
+          "maxItems": 1000
+        },
+        "addLabelIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Label IDs to add."
+        },
+        "removeLabelIds": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Label IDs to remove."
+        }
+      },
+      "required": [
+        "ids"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gcalendar_list_calendars",
+    "service": "gcalendar",
+    "title": "List calendars",
+    "risk": "read",
+    "description": "List all calendars the user can access.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gcalendar_list_events",
+    "service": "gcalendar",
+    "title": "List events",
+    "risk": "read",
+    "description": "List events in a time range.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Range start. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+        },
+        "end": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Range end. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Max results.",
+          "minimum": 1,
+          "maximum": 250,
+          "default": 20
+        },
+        "calendar_id": {
+          "type": "string",
+          "description": "Calendar ID.",
+          "default": "primary"
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gcalendar_get_event",
+    "service": "gcalendar",
+    "title": "Get event",
+    "risk": "read",
+    "description": "Full event details including attendees and Meet link.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "description": "Event ID."
+        },
+        "calendar_id": {
+          "type": "string",
+          "description": "Calendar ID.",
+          "default": "primary"
+        }
+      },
+      "required": [
+        "event_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gcalendar_create_event",
+    "service": "gcalendar",
+    "title": "Create event",
+    "risk": "external",
+    "description": "Create an event. Adding attendees sends them invitations: confirm with the user. [external] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "summary": {
+          "type": "string",
+          "description": "Event title."
+        },
+        "start": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Start time. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+        },
+        "end": {
+          "type": "string",
+          "format": "date-time",
+          "description": "End time. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+        },
+        "description": {
+          "type": "string",
+          "description": "Event description."
+        },
+        "location": {
+          "type": "string",
+          "description": "Location."
+        },
+        "attendees": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Attendee email addresses."
+        },
+        "calendar_id": {
+          "type": "string",
+          "description": "Calendar ID.",
+          "default": "primary"
+        }
+      },
+      "required": [
+        "summary",
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gcalendar_update_event",
+    "service": "gcalendar",
+    "title": "Update event",
+    "risk": "external",
+    "description": "Update an event. Only the fields you pass change. [external] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "description": "Event ID."
+        },
+        "summary": {
+          "type": "string",
+          "description": "New title."
+        },
+        "start": {
+          "type": "string",
+          "format": "date-time",
+          "description": "New start time. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+        },
+        "end": {
+          "type": "string",
+          "format": "date-time",
+          "description": "New end time. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+        },
+        "description": {
+          "type": "string",
+          "description": "New description."
+        },
+        "location": {
+          "type": "string",
+          "description": "New location."
+        },
+        "attendees": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Replacement attendee list."
+        },
+        "calendar_id": {
+          "type": "string",
+          "description": "Calendar ID.",
+          "default": "primary"
+        }
+      },
+      "required": [
+        "event_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gcalendar_delete_event",
+    "service": "gcalendar",
+    "title": "Delete event",
+    "risk": "destructive",
+    "description": "Cancel/delete an event. Attendees are notified. Always confirm first. [destructive] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "description": "Event ID."
+        },
+        "calendar_id": {
+          "type": "string",
+          "description": "Calendar ID.",
+          "default": "primary"
+        }
+      },
+      "required": [
+        "event_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gcalendar_rsvp",
+    "service": "gcalendar",
+    "title": "RSVP",
+    "risk": "external",
+    "description": "Respond to an event invitation. [external] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "event_id": {
+          "type": "string",
+          "description": "Event ID."
+        },
+        "response": {
+          "type": "string",
+          "description": "Response. ASSUMED Calendar API values.",
+          "enum": [
+            "accepted",
+            "declined",
+            "tentative"
+          ]
+        },
+        "calendar_id": {
+          "type": "string",
+          "description": "Calendar ID.",
+          "default": "primary"
+        }
+      },
+      "required": [
+        "event_id",
+        "response"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gcalendar_free_busy",
+    "service": "gcalendar",
+    "title": "Free/busy",
+    "risk": "read",
+    "description": "Check free/busy availability for one or more people.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "emails": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Email addresses to check.",
+          "minItems": 1
+        },
+        "start": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Window start. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+        },
+        "end": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Window end. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+        }
+      },
+      "required": [
+        "emails",
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gmeet_create_space",
+    "service": "gmeet",
+    "title": "Instant Meet room",
+    "risk": "write",
+    "description": "Create an instant meeting room. Returns the join URL and code. [write] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gmeet_schedule",
+    "service": "gmeet",
+    "title": "Schedule Meet call",
+    "risk": "external",
+    "description": "Create a calendar event with a Meet link auto-attached. Invites attendees: confirm first. [external] May return status \"confirmation_required\": then tell the user what you intend and wait for them to approve in the app. Do not repeat the call.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "description": "Meeting title."
+        },
+        "start": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Start time. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+        },
+        "end": {
+          "type": "string",
+          "format": "date-time",
+          "description": "End time. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+        },
+        "attendees": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Attendee email addresses."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description / agenda."
+        },
+        "calendar_id": {
+          "type": "string",
+          "description": "Calendar ID.",
+          "default": "primary"
+        }
+      },
+      "required": [
+        "title",
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gemini_list_meetings",
+    "service": "gemini_notes",
+    "title": "List recent meetings",
+    "risk": "read",
+    "description": "List recent Google Meet conference records (IDs for gemini_get_transcript).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "description": "Max results (cap 50).",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 10
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gemini_get_transcript",
+    "service": "gemini_notes",
+    "title": "Get transcript",
+    "risk": "read",
+    "description": "Fetch a meeting's full transcript with speaker labels and timestamps.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "record_id": {
+          "type": "string",
+          "description": "Conference record ID from gemini_list_meetings."
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Max transcript entries (cap 1000).",
+          "minimum": 1,
+          "maximum": 1000,
+          "default": 200
+        }
+      },
+      "required": [
+        "record_id"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gemini_list_notes",
+    "service": "gemini_notes",
+    "title": "List Gemini notes",
+    "risk": "read",
+    "description": "List Gemini-generated meeting notes docs saved to Drive, optionally filtered by search text.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "limit": {
+          "type": "integer",
+          "description": "Max results (cap 50).",
+          "minimum": 1,
+          "maximum": 50,
+          "default": 20
+        },
+        "search": {
+          "type": "string",
+          "description": "Text to filter notes by."
+        }
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "gemini_get_note_content",
+    "service": "gemini_notes",
+    "title": "Read Gemini note",
+    "risk": "read",
+    "description": "Export a Gemini notes doc as plain text.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file_id": {
+          "type": "string",
+          "description": "Notes doc file ID."
+        }
+      },
+      "required": [
+        "file_id"
+      ],
+      "additionalProperties": false
+    }
+  }
+]
