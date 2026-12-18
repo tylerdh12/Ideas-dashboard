@@ -23,7 +23,7 @@ export async function workspacesToken(userId: string) {
   return row?.tokenCipher ?? null; // decrypted by the db layer
 }
 
-const SERVICES: Record<string, string> = { gdrive: "Google Drive", gdocs: "Google Docs", gsheets: "Google Sheets", gslides: "Google Slides", gmail: "Gmail", gcalendar: "Google Calendar", gmeet: "Google Meet", gemini: "Gemini Notes" };
+const SERVICES: Record<string, string> = { gdrive: "Google Drive", gdocs: "Google Docs", gsheets: "Google Sheets", gslides: "Google Slides", gmail: "Gmail", gcalendar: "Google Calendar", gmeet: "Google Meet", gemini_notes: "Gemini Notes" };
 const serviceName = (path: string) => SERVICES[path.split("/")[1] ?? ""] ?? "Google Workspace";
 
 async function call(token: string, method: "GET" | "POST", path: string, body?: Json | URLSearchParams): Promise<Json> {
