@@ -35,7 +35,7 @@ export default async function Notifications() {
             })}
           </ul>
         </Card>
-      ) : <Card><Empty title="Nothing yet">You'll see a note here when you're added to a deal, removed from one, or a deal you own changes.</Empty></Card>}
+      ) : <Card><Empty title="Nothing yet">{"You'll see a note here when you're added to a deal, removed from one, or a deal you own changes."}</Empty></Card>}
     </>
   );
 }

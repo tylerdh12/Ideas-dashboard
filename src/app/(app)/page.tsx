@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getAlertRules } from "@/lib/settings";
+import { getAlertRules, readCounter } from "@/lib/settings";
 import { AlertTriangle, CalendarClock, CheckCircle2, Hourglass, Trophy, UserX, Wallet } from "lucide-react";
 import { Bars } from "@/components/charts";
 import { FilterBar } from "@/components/filter-bar";
@@ -9,7 +9,7 @@ import { loadPage } from "@/lib/data";
 import { toQuery } from "@/lib/filters";
 import { cn, money, pct, relDue } from "@/lib/format";
 import { buildAlerts } from "@/lib/alerts";
-import { byAgency, coverageByOwner, deadlines, OPEN_STAGES, stageCounts, sumValue, weeklyDeadlines, winRate } from "@/lib/metrics";
+import { bidNoBid, byAgency, coverageByOwner, deadlines, OPEN_STAGES, salesAckCounts, stageCounts, sumValue, weeklyDeadlines, winRate } from "@/lib/metrics";
 import { ACTIVE_STAGES, STAGE_META } from "@/lib/stages";
 
 export const metadata = { title: "Overview" };
@@ -27,19 +27,27 @@ export default async function Overview({ searchParams }: PageProps<"/">) {
   const unassignedActive = d.active.filter((r) => !r.owners.length).length;
   const awaiting = counts.SUBMITTED.count;
   const q = (extra: Record<string, string | undefined>) => toQuery(filters, extra);
+  const bnb = bidNoBid(rows);
+  const ack = salesAckCounts(rows.filter((r) => OPEN_STAGES.includes(r.stage)));
+  const dupes = await readCounter("duplicatesSuppressed");
 
   return (
     <>
       <PageHeader title="Overview" description="Who is covering what, what's due, and what needs attention." />
-      <FilterBar members={options.members} agencies={options.agencies} count={rows.length} total={all.length} />
+      <FilterBar members={options.members} agencies={options.agencies} accounts={options.accounts} count={rows.length} total={all.length} />
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
         <Stat icon={<Wallet size={14} />} label="Open pipeline" value={money(openValue.total)} sub={`${openValue.known} of ${openValue.count} open deals have a value`} href={`/opportunities${q({ stage: "open" })}`} />
-        <Stat icon={<CalendarClock size={14} />} label="Due in 14 days" value={d.dueSoon.length} sub="Active, not yet submitted" tone={d.dueSoon.length ? "warn" : undefined} href={`/opportunities${q({ due: "14", stage: "active" })}`} />
+        <Stat icon={<CalendarClock size={14} />} label="Proposals due in 14 days" value={d.dueSoon.length} sub="Active, not yet submitted" tone={d.dueSoon.length ? "warn" : undefined} href={`/opportunities${q({ due: "14", stage: "active" })}`} />
         <Stat icon={<AlertTriangle size={14} />} label="Overdue" value={d.overdue.length} sub={d.stale.length ? `${d.stale.length} look stale (30d+ past due, still New)` : "Past due, not submitted"} tone={d.overdue.length ? "danger" : undefined} href={`/opportunities${q({ due: "overdue", stage: "active" })}`} />
         <Stat icon={<UserX size={14} />} label="No owner" value={unassignedActive} sub="Active deals nobody owns" tone={unassignedActive ? "warn" : undefined} href={`/opportunities${q({ owner: "unassigned", stage: "active" })}`} />
         <Stat icon={<Hourglass size={14} />} label="Awaiting award" value={awaiting} sub="Submitted, no decision yet" href={`/opportunities${q({ stage: "SUBMITTED" })}`} />
         <Stat icon={<Trophy size={14} />} label="Win rate" value={pct(wr.rate)} sub={wr.decided ? `${wr.won} won of ${wr.decided} decided` : "No decided deals yet"} tone="good" href="/analytics?tab=winloss" />
+      </div>
+      <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <Stat label="Bid / no-bid" value={bnb.bidRate === null ? "—" : `${bnb.pursue} / ${bnb.noBid}`} sub={bnb.bidRate === null ? "No decisions yet" : `${pct(bnb.bidRate)} bid${bnb.reversed ? `, ${bnb.reversed} reversed to no-bid` : ""}`} href="/analytics?tab=bid" />
+        <Stat label="Waiting on sales" value={ack.PENDING ?? 0} sub={`${ack.NOT_SENT ?? 0} open deals not sent to sales yet`} tone={ack.PENDING ? "warn" : undefined} href={`/opportunities${q({ ack: "PENDING" })}`} />
+        <Stat label="Duplicates caught" value={dupes} sub="Notices that were already in the dashboard and got merged, not added twice" />
       </div>
 
       <Card className="mt-4 p-5">

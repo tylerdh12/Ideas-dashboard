@@ -61,7 +61,7 @@ export function HandoffButtons({ id, connected }: { id: string; connected: boole
 export function TaskForm({ id, members }: { id: string; members: { id: string; name: string }[] }) {
   const [state, action, pending] = useActionState(addTask.bind(null, id), undefined);
   return (
-    <form action={action} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end" key={state?.ok ? Math.random() : "form"}>
+    <form action={action} className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr_auto] sm:items-end">
       <Field label="Task"><input name="title" required maxLength={200} className={inputCls} placeholder="e.g. Pricing, technical volume, legal review" /></Field>
       <Field label="Owner">
         <select name="ownerId" className={inputCls} defaultValue="">

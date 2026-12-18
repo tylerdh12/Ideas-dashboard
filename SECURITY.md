@@ -78,6 +78,19 @@ only role that invites), **User** (edits deals), **Read-only**. See `src/lib/aut
 | Sending more data than needed | Prompts include only the fields the task needs; no user emails or tokens are sent. | Fixed |
 | Embeddings leak content | Vectors are encrypted at rest and tagged with model and size, so a key or model change never mixes them. | Fixed |
 
+### Controlled Unclassified Information (CUI)
+
+Rule (team meetings, Sep to Dec): a deal or document that holds CUI is marked by a person, and the
+app then keeps it inside the dashboard's encrypted database.
+
+| Where CUI could leak | Control | Status |
+|---|---|---|
+| AI prompts | Any AI action on a deal marked CUI is refused; the AI tab is hidden on it; CUI deals are left out of the history the AI compares against (`src/app/actions/ai.ts`). | Fixed |
+| Embeddings / search by meaning | Marking a deal or document CUI deletes its vectors, and indexing skips it (`src/lib/semantic.ts`). | Fixed |
+| Google Drive copies for Gemini | CUI documents and documents on CUI deals are never copied to Drive (`src/lib/drive-sync.ts`). | Fixed |
+| Google Sheet mirror | A CUI deal's title is replaced with a placeholder in the mirror. | Fixed |
+| A person forgets to mark it | The flag is on the deal form and on every document; the CUI filter lists marked deals. Marking is a human decision: the app can't detect CUI. | Ops |
+
 ## 7. Workspaces integrations
 
 All Google features go through the N&T Workspaces Integration Actions API with the user's own
@@ -85,7 +98,8 @@ token. The app uses no Google API or Google OAuth directly.
 
 | Risk | Control | Status |
 |---|---|---|
-| Emails sent to the wrong people | The Gmail digest goes only to the signed-in user's own address, and only if they turn it on. | Fixed |
+| Emails sent to the wrong people | The Gmail digest and new-notice emails go only to the signed-in user's own address, and only if they turn them on. Hand-offs to Sales or Contracts are created as Gmail drafts the user reviews and sends; recipient lists are validated. | Fixed |
+| Outcome mailbox read too widely | Only the mailbox of `OUTCOME_MAILBOX_OWNER` is searched, with a narrow query (`OUTCOME_MAIL_QUERY`); found notices are suggestions an Admin applies or dismisses. Nothing changes on a deal by itself. | Fixed |
 | Calendar invites to outsiders | Deadline events are created on the user's own calendar with no attendees. | Fixed |
 | Meet reviews with the wrong people | Only the deal's owners are invited, and only when a user clicks to create it. | Fixed |
 | Secret fields copied to the Google Sheet mirror | The mirror is one-way and leaves out every encrypted field and token (`src/lib/sheet-mirror.ts`). Share the sheet only with people allowed to see deal data. | Fixed + Ops |

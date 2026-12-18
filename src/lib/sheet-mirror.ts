@@ -35,7 +35,8 @@ async function rowFor(id: string): Promise<(string | number)[] | null> {
   const scores = [o.scoreCustomer, o.scoreTechnical, o.scoreCompetitive, o.scorePrice, o.scoreCapacity];
   const scored = scores.every((s) => s != null) ? scores.reduce((a, b) => a! + b!, 0)! : "";
   const row: (string | number)[] = [
-    o.id, o.ideasId, o.tsrNumber ?? "", o.title, o.agency?.name ?? "", o.contractingOffice ?? "", STAGE_META[o.stage].label,
+    // CUI deals: keep the row so counts match, but leave the title out of Google Sheets.
+    o.id, o.ideasId, o.tsrNumber ?? "", o.containsCui ? "(marked CUI: open in the app)" : o.title, o.agency?.name ?? "", o.contractingOffice ?? "", STAGE_META[o.stage].label,
     o.decision === "UNDECIDED" ? "" : o.decision === "PURSUE" ? "Pursue" : "No bid", o.priority ?? "",
     num(o.estimatedValue), num(o.probability), day(o.dueDate), day(o.closeDate), lead, o.owners.map((x) => x.teamMember.name).join(", "),
     o.setAside ?? "", o.contractVehicle ?? "", scored, o.awardedTo ?? "", num(o.awardValue), o.source, day(o.createdAt),

@@ -279,7 +279,7 @@ export function intakeLag(rows: Extra[]) {
 }
 
 /** Open deals still sitting long after release with no decision (leadership view, Jul 16). */
-export function agingSinceRelease(rows: Extra[], days = 14, now = new Date()) {
+export function agingSinceRelease<T extends Extra>(rows: T[], days = 14, now = new Date()): T[] {
   const today = startOfDay(now);
   return rows.filter((r) => ACTIVE_STAGES.includes(r.stage) && (r.decision ?? "UNDECIDED") === "UNDECIDED" && differenceInCalendarDays(today, r.rfpReleaseDate ?? r.createdAt) >= days);
 }

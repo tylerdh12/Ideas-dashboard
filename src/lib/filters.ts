@@ -92,8 +92,8 @@ export function applyFilters<T extends OppLike>(rows: T[], f: Filters, now = new
     if (f.crm === "missing" && o.crmOpportunityId) return false;
     if (f.ack && o.salesAck !== f.ack) return false;
     if (f.flag) {
-      const ok = { lpta: o.lpta, einv: o.eInvoicing, cui: o.containsCui, rereview: o.needsReReview, location: o.locationNeedsReview, reversed: o.reversedToNoBid }[f.flag];
-      if (ok !== undefined && !ok) return false;
+      const flags: Record<string, boolean | undefined> = { lpta: o.lpta, einv: o.eInvoicing, cui: o.containsCui, rereview: o.needsReReview, location: o.locationNeedsReview, reversed: o.reversedToNoBid };
+      if (f.flag in flags && !flags[f.flag]) return false;
     }
     const from = dayStart(f.from), to = dayStart(f.to);
     if (from && o.createdAt && o.createdAt < from) return false;

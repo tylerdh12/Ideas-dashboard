@@ -6,6 +6,7 @@ import { parseFilters } from "@/lib/filters";
 import { STAGE_META } from "@/lib/stages";
 import { audit } from "@/lib/audit";
 import { csvSafe } from "@/lib/csv";
+import { NO_BID_LABEL } from "@/lib/no-bid";
 
 export async function GET(req: Request) {
   const user = await currentUser();
@@ -16,6 +17,14 @@ export async function GET(req: Request) {
     "IDEAS ID": r.ideasId, Title: r.title, Agency: r.agencyName, Stage: STAGE_META[r.stage].label,
     "Est. value": r.value, "Due date": r.dueDate, Owners: r.owners.map((o) => o.name).join("; "),
     Priority: r.priority, "Win probability": r.probability, Created: r.createdAt,
+    "TSR": r.tsrNumber, "Opportunity ID (CRM)": r.crmOpportunityId, "Engagement script ID": r.engagementScriptId,
+    Account: r.account, "User agency": r.userAgency, Location: [r.locationBase, r.locationCity, r.locationState].filter(Boolean).join(", "),
+    "RFP release": r.rfpReleaseDate, "Internal due": r.internalDueDate, "Legal review": r.legalReviewDate,
+    "Sales follow-up": r.salesAck, "Sent to sales": r.sentToSalesAt, "Sales acknowledged": r.salesAckAt,
+    "No-bid reasons": r.noBidReasons.map((n) => NO_BID_LABEL[n]).join("; "), "Reversed to no-bid": r.reversedToNoBid ? "yes" : "",
+    "Awarded to": r.awardedTo, Decided: r.decidedAt, LPTA: r.lpta ? "yes" : "", "E-invoicing": r.eInvoicing ? "yes" : "",
+    CUI: r.containsCui ? "yes" : "",
+    "Next action": r.openTasks[0] ? `${r.openTasks[0].title}${r.openTasks[0].owner ? ` (${r.openTasks[0].owner.name})` : ""}` : "",
   }));
   const csv = Papa.unparse(data.map((row) => Object.fromEntries(Object.entries(row).map(([k, v]) => [k, csvSafe(v)]))));
   await audit({ actorId: user.id, action: "export.csv", entityType: "Opportunity", summary: `Exported ${rows.length} deals to CSV` });

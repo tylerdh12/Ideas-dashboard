@@ -16,6 +16,7 @@ const COLS = [
   { key: "agency", label: "Agency" },
   { key: "stage", label: "Stage" },
   { key: "owner", label: "Owner" },
+  { key: "next", label: "Next action" },
   { key: "value", label: "Est. value", right: true },
   { key: "due", label: "Due", right: true },
 ] as const;
@@ -34,6 +35,7 @@ export default async function Opportunities({ searchParams }: PageProps<"/opport
       case "agency": return r.agencyName?.toLowerCase() ?? "~";
       case "stage": return STAGES.indexOf(r.stage);
       case "owner": return r.owners[0]?.name.toLowerCase() ?? "~";
+      case "next": return r.openTasks[0]?.dueDate ? +r.openTasks[0].dueDate : Number.MAX_SAFE_INTEGER;
       case "value": return r.value ?? -1;
       case "due": return r.dueDate ? +r.dueDate : Number.MAX_SAFE_INTEGER;
     }
@@ -49,7 +51,7 @@ export default async function Opportunities({ searchParams }: PageProps<"/opport
         description={group ? `${group.label}: ${group.stages.length} stages` : "Every solicitation, filterable and sortable. Select deals to compare them side by side."}
         actions={can(user?.role, "EDITOR") && <LinkButton href="/opportunities/new" variant="primary"><Plus size={14} /> Add opportunity</LinkButton>}
       />
-      <FilterBar members={options.members} agencies={options.agencies} count={rows.length} total={all.length} />
+      <FilterBar members={options.members} agencies={options.agencies} accounts={options.accounts} count={rows.length} total={all.length} />
       <form action="/compare" method="get">
         <Card className="overflow-x-auto">
           {sorted.length ? (
@@ -81,11 +83,24 @@ export default async function Opportunities({ searchParams }: PageProps<"/opport
                       <td className="max-w-md px-3 py-2">
                         <Link href={`/opportunities/${r.id}`} className="font-medium hover:underline">{r.title}</Link>
                         {r.triagedAt === null && <Badge className="ml-2 border-sky-300 text-sky-700 dark:text-sky-300">New notice</Badge>}
+                        {r.needsReReview && <Badge className="ml-2 border-amber-400 text-amber-700 dark:text-amber-300">Re-review</Badge>}
+                        {r.containsCui && <Badge className="ml-2 border-red-400 text-red-700 dark:text-red-300">CUI</Badge>}
                       </td>
                       <td className="px-3 py-2 whitespace-nowrap text-fg-muted">{r.agencyName ?? "—"}</td>
                       <td className="px-3 py-2"><StageBadge stage={r.stage} /></td>
                       <td className="px-3 py-2 whitespace-nowrap">
                         {r.owners.length ? r.owners.map((o) => o.name).join(", ") : <span className="text-amber-600 dark:text-amber-400">Unassigned</span>}
+                      </td>
+                      <td className="max-w-56 px-3 py-2 text-xs">
+                        {r.openTasks[0] ? (
+                          <>
+                            <div className="truncate" title={r.openTasks[0].title}>{r.openTasks[0].title}</div>
+                            <div className={cn("text-fg-muted", r.openTasks[0].dueDate && r.openTasks[0].dueDate < new Date() && "font-medium text-red-600")}>
+                              {r.openTasks[0].owner?.name ?? "Unassigned"}{r.openTasks[0].dueDate ? ` · ${date(r.openTasks[0].dueDate)}` : ""}
+                              {r.openTasks.length > 1 ? ` · +${r.openTasks.length - 1}` : ""}
+                            </div>
+                          </>
+                        ) : <span className="text-fg-muted">—</span>}
                       </td>
                       <td className="px-3 py-2 text-right tabular whitespace-nowrap">{money(r.value)}</td>
                       <td className="px-3 py-2 text-right whitespace-nowrap">

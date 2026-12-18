@@ -21,7 +21,7 @@ export default async function Risk({ searchParams }: PageProps<"/risk">) {
   return (
     <>
       <PageHeader title="Risk & value" description="A plain, rule-based risk score built only from real fields. Every flag lists its reasons; nothing is guessed." />
-      <FilterBar members={options.members} agencies={options.agencies} count={rows.length} total={all.length} />
+      <FilterBar members={options.members} agencies={options.agencies} accounts={options.accounts} count={rows.length} total={all.length} />
       {!open.length ? <Card><Empty title="No open deals match these filters" /></Card> : (
         <div className="space-y-4">
           <Card>
