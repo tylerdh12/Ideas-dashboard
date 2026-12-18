@@ -1,0 +1,468 @@
+// IDEAS Dashboard data model
+// One row per solicitation, keyed by the IDEAS identifier so tracker syncs never duplicate.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Stage {
+  NEW
+  UNDER_REVIEW
+  STRATEGY
+  PURSUING
+  BID_PREP
+  SUBMITTED
+  WON
+  LOST
+  ARCHIVED
+}
+
+/// DEVELOPER: everything an admin can do, plus "view as" any user (read-only, audited).
+/// ADMIN: manages data, users and invitations. EDITOR (shown as "User"): works deals.
+/// VIEWER (shown as "Read-only"): restricted, can look but not change anything.
+enum UserRole {
+  DEVELOPER
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum MemberRole {
+  PRIME
+  SUB
+  CONSULTANT
+  SUPPORT
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum BidDecision {
+  UNDECIDED
+  PURSUE
+  NO_BID
+}
+
+enum RecordSource {
+  TRACKER
+  MANUAL
+  CSV
+  EXTENSION
+}
+
+/// People who can sign in to the app
+model User {
+  id           String       @id @default(cuid())
+  email        String       @unique
+  name         String?
+  role         UserRole     @default(VIEWER)
+  active       Boolean      @default(true)
+  accessCount  Int          @default(0)
+  lastAccessAt DateTime?
+  createdAt    DateTime     @default(now())
+  auditEvents  AuditEvent[]
+  savedViews   SavedView[]
+  stageChanges StageChange[]
+  notes        Note[]
+  aiSettings   AiSettings?
+  apiTokens    ApiToken[]
+  integrations UserIntegration[]
+  /// Developer "view as": the user this developer is currently viewing the app as (read-only)
+  viewAsUserId String?
+  /// Opt-in: email me a daily digest of my alerts (sent from my own Gmail via Workspaces)
+  digestOptIn  Boolean      @default(false)
+  /// Team member record this login corresponds to, so "my deals" works
+  teamMemberId String?
+}
+
+/// People who own and work opportunities (may or may not have a login)
+model TeamMember {
+  id          String             @id @default(cuid())
+  name        String
+  email       String?            @unique
+  role        MemberRole         @default(PRIME)
+  /// Max active opportunities this person should carry; drives capacity %
+  capacity    Int                @default(15)
+  active      Boolean            @default(true)
+  createdAt   DateTime           @default(now())
+  aliases     OwnerAlias[]
+  assignments OpportunityOwner[]
+}
+
+/// Maps the free-text owner strings found in the tracker ("Kevin/Luis", "Luis S") to people.
+/// An alias with no member and ignore=false is "unresolved" and shows up in the data-quality queue.
+model OwnerAlias {
+  id           String      @id @default(cuid())
+  raw          String      @unique
+  teamMemberId String?
+  teamMember   TeamMember? @relation(fields: [teamMemberId], references: [id], onDelete: SetNull)
+  /// true for placeholders like "TBD" that mean "nobody yet"
+  meansUnassigned Boolean  @default(false)
+  createdAt    DateTime    @default(now())
+}
+
+model Agency {
+  id            String        @id @default(cuid())
+  name          String        @unique
+  shortName     String?
+  opportunities Opportunity[]
+}
+
+model Opportunity {
+  id                String             @id @default(cuid())
+  /// IDEAS identifier, e.g. HC101326RA207. Unique so syncs merge instead of duplicating.
+  ideasId           String             @unique
+  tsrNumber         String?
+  title             String
+  description       String?
+  agencyId          String?
+  agency            Agency?            @relation(fields: [agencyId], references: [id])
+  contractingOffice String?
+  stage             Stage              @default(NEW)
+  /// null means "not estimated yet", which is different from $0
+  estimatedValue    Decimal?           @db.Decimal(14, 2)
+  /// Response due date from IDEAS
+  dueDate           DateTime?
+  /// Expected award / close date
+  closeDate         DateTime?
+  psmEmail          String?
+  priority          Priority?
+  /// 0-100, entered by the team; never defaulted
+  probability       Int?
+  bidStrategy       String?
+  competitors       String?
+  internalNotes     String?
+  incumbent         String?
+  contractVehicle   String?
+  setAside          String?
+  /// Bid / no-bid decision and why
+  decision          BidDecision        @default(UNDECIDED)
+  decisionRationale String?
+  decisionAt        DateTime?
+  decisionById      String?
+  /// Qualification scorecard, each 1-5: customer, technical, competitive, price, capacity
+  scoreCustomer     Int?
+  scoreTechnical    Int?
+  scoreCompetitive  Int?
+  scorePrice        Int?
+  scoreCapacity     Int?
+  /// Why we won or lost, captured when the award decision lands
+  outcomeReason     String?
+  awardedTo         String?
+  awardValue        Decimal?           @db.Decimal(14, 2)
+  /// Raw owner text from the tracker, kept for traceability
+  ownerRaw          String?
+  source            RecordSource       @default(TRACKER)
+  submittedAt       DateTime?
+  decidedAt         DateTime?
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime           @updatedAt
+  /// Intake: null until someone has looked at a newly imported notice
+  triagedAt         DateTime?
+  triagedById       String?
+  /// Cached AI deal brief (JSON) and when it was generated
+  /// Encrypted JSON (see field-encryption.ts)
+  aiBrief           String?
+  aiBriefAt         DateTime?
+  /// Fields edited in the app; the tracker sync will not overwrite these
+  lockedFields      String[]           @default([])
+  /// Google Drive folder for this deal (shared drive). Created on first document or on demand.
+  driveFolderId     String?
+  driveFolderUrl    String?
+  /// Link back to the IDEAS notice the extension captured from
+  sourceUrl         String?
+  owners            OpportunityOwner[]
+  stageChanges      StageChange[]
+  notes             Note[]
+  documents         Document[]
+  embeddings        Embedding[]
+
+  @@index([stage])
+  @@index([triagedAt])
+  @@index([dueDate])
+  @@index([agencyId])
+}
+
+model OpportunityOwner {
+  opportunityId String
+  teamMemberId  String
+  isLead        Boolean     @default(false)
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  teamMember    TeamMember  @relation(fields: [teamMemberId], references: [id], onDelete: Cascade)
+
+  @@id([opportunityId, teamMemberId])
+}
+
+/// Every stage move, so cycle time and pipeline flow come from real history
+model StageChange {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  fromStage     Stage?
+  toStage       Stage
+  changedById   String?
+  changedBy     User?       @relation(fields: [changedById], references: [id])
+  changedAt     DateTime    @default(now())
+
+  @@index([opportunityId, changedAt])
+}
+
+model SyncRun {
+  id          String    @id @default(cuid())
+  source      String
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+  rowsRead    Int       @default(0)
+  created     Int       @default(0)
+  updated     Int       @default(0)
+  unchanged   Int       @default(0)
+  merged      Int       @default(0)
+  errors      Json?
+  triggeredBy String?
+  dryRun      Boolean   @default(false)
+}
+
+model AuditEvent {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id])
+  action     String
+  entityType String
+  entityId   String?
+  summary    String
+  /// { field: { from, to } }
+  changes    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+}
+
+model SavedView {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name      String
+  path      String
+  query     String
+  shared    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
+
+/// Running notes / activity on a deal
+model Note {
+  id            String      @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  authorId      String?
+  author        User?       @relation(fields: [authorId], references: [id], onDelete: SetNull)
+  body          String
+  createdAt     DateTime    @default(now())
+
+  @@index([opportunityId, createdAt])
+}
+
+enum AiProviderKind {
+  /// N&T Workspaces LLM gateway (OpenAI-compatible; the key is locked to one model)
+  WORKSPACES_LLM
+  OPENAI_COMPATIBLE
+  ANTHROPIC
+}
+
+/// Each user's own AI provider, model and API key. The key is encrypted at rest (AES-256-GCM)
+/// and never sent back to the browser; only the last 4 characters are shown.
+model AiSettings {
+  id           String         @id @default(cuid())
+  userId       String         @unique
+  user         User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider     AiProviderKind
+  baseUrl      String?
+  model        String
+  fastModel    String?
+  apiKeyCipher String?
+  apiKeyLast4  String?
+  /// N&T Workspaces embeddings key (separate from the text key), encrypted
+  embedKeyCipher String?
+  embedKeyLast4  String?
+  /// Embedding model the key was provisioned for, e.g. text-embedding-005
+  embedModel     String?
+  verifiedAt   DateTime?
+  updatedAt    DateTime       @updatedAt
+}
+
+/// Envelope encryption data keys. Each key is a random AES-256 key, stored only in wrapped
+/// (encrypted) form by the key provider: AWS KMS in production, or a local master key in dev.
+model DataKey {
+  id         String    @id @default(cuid())
+  provider   String
+  /// KMS key id / ARN or "local"
+  wrappedBy  String
+  wrappedKey String
+  active     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  retiredAt  DateTime?
+}
+
+/// Personal access tokens (e.g. for the browser extension). Only a SHA-256 hash is stored;
+/// the token is shown once at creation. Scoped, expiring, revocable.
+model ApiToken {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name       String
+  tokenHash  String    @unique
+  prefix     String
+  scopes     String[]
+  expiresAt  DateTime
+  lastUsedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+enum StorageKind {
+  POSTGRES
+  S3
+  LOCAL
+}
+
+enum ScanStatus {
+  PENDING
+  CLEAN
+  INFECTED
+  SKIPPED
+  FAILED
+}
+
+/// A solicitation document (SOW, PWS, Q&A, amendments...). Bytes live in the storage backend
+/// (Google Drive shared drive by default); the app keeps metadata, hash and link.
+model Document {
+  id            String       @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity  @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  fileName      String
+  mimeType      String
+  sizeBytes     Int
+  /// SHA-256 of the bytes, used to skip duplicates and verify integrity
+  sha256        String
+  storage       StorageKind
+  storageKey    String
+  webUrl        String?
+  sourceUrl     String?
+  /// Copy in Google Drive for Gemini/Workspace use (a Google Doc with the extracted text, or the file itself)
+  driveFileId   String?
+  driveUrl      String?
+  driveSyncedAt DateTime?
+  driveError    String?
+  scanStatus    ScanStatus   @default(PENDING)
+  scanDetail    String?
+  uploadedById  String?
+  createdAt     DateTime     @default(now())
+
+  @@unique([opportunityId, sha256])
+  @@index([opportunityId])
+}
+
+enum JobStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+}
+
+/// Durable background job queue (outbox): sheet mirror pushes, Drive uploads, digests.
+model Job {
+  id        String    @id @default(cuid())
+  kind      String
+  /// Deduplication key: a queued job with the same key is not added twice
+  dedupeKey String?
+  payload   Json      @default("{}")
+  status    JobStatus @default(QUEUED)
+  attempts  Int       @default(0)
+  runAfter  DateTime  @default(now())
+  lockedAt  DateTime?
+  lastError String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  @@index([status, runAfter])
+  @@index([dedupeKey])
+}
+
+enum IntegrationKind {
+  WORKSPACES_DRIVE
+}
+
+/// A user's own token for an outside integration (e.g. the N&T Workspaces Drive actions API).
+/// Encrypted at rest like AI keys; only the last 4 characters are ever shown.
+model UserIntegration {
+  id          String          @id @default(cuid())
+  userId      String
+  user        User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  kind        IntegrationKind
+  tokenCipher String
+  tokenLast4  String
+  verifiedAt  DateTime?
+  updatedAt   DateTime        @updatedAt
+
+  @@unique([userId, kind])
+}
+
+/// A deal deadline a user put on their own Google Calendar, so it can be moved if the due date changes.
+model CalendarLink {
+  id            String   @id @default(cuid())
+  userId        String
+  opportunityId String
+  eventId       String
+  dueAt         DateTime
+  createdAt     DateTime @default(now())
+
+  @@unique([userId, opportunityId])
+}
+
+/// Original document bytes stored in the database (STORAGE_BACKEND=postgres). Each chunk is
+/// AES-256-GCM encrypted with an envelope data key, so a dump or replica only holds ciphertext.
+/// Chunked so no single row is huge; kept in its own table so deal queries never touch it.
+model DocumentChunk {
+  id         String @id @default(cuid())
+  storageKey String
+  idx        Int
+  keyId      String
+  data       Bytes
+
+  @@unique([storageKey, idx])
+}
+
+enum EmbeddingSource {
+  DEAL
+  NOTE
+  DOCUMENT
+}
+
+/// Semantic search index. Only vectors are kept (encrypted, AES-GCM via the data-key cipher);
+/// the text they came from stays in its encrypted home. ~3 KB per chunk at 768 dimensions.
+model Embedding {
+  id            String          @id @default(cuid())
+  opportunityId String
+  opportunity   Opportunity     @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  sourceType    EmbeddingSource
+  sourceId      String
+  chunkIdx      Int
+  dims          Int
+  /// Model that produced the vector; vectors are only compared within one model
+  model         String
+  keyId         String
+  vector        Bytes
+  createdAt     DateTime        @default(now())
+
+  @@unique([sourceType, sourceId, chunkIdx])
+  @@index([opportunityId])
+  @@index([model, dims])
+}

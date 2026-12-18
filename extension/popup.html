@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  body { font: 14px system-ui, sans-serif; width: 300px; margin: 0; padding: 16px; color: #18181b; }
+  h1 { font-size: 15px; margin: 0 0 4px; }
+  p { color: #52525b; margin: 0 0 12px; line-height: 1.4; }
+  button { width: 100%; height: 40px; border: 0; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; background: #1d4ed8; color: #fff; }
+  button.secondary { background: #f4f4f5; color: #18181b; margin-top: 8px; height: 32px; font-weight: 500; }
+  button:disabled { opacity: .6; cursor: default; }
+  .msg { margin-top: 12px; padding: 10px; border-radius: 8px; display: none; line-height: 1.4; }
+  .ok { background: #dcfce7; color: #14532d; display: block; }
+  .warn { background: #fef9c3; color: #713f12; display: block; }
+  .err { background: #fee2e2; color: #7f1d1d; display: block; }
+  a { color: inherit; font-weight: 600; }
+  .check { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; color: #3f3f46; }
+</style>
+</head>
+<body>
+  <div id="connect" hidden>
+    <h1>Connect to IDEAS Dashboard</h1>
+    <p>One-time setup. You'll sign in to the dashboard and it connects automatically.</p>
+    <button id="connectBtn">Connect</button>
+  </div>
+  <div id="send" hidden>
+    <h1>Send this opportunity</h1>
+    <p>Open the opportunity in IDEAS, then click the button.</p>
+    <label class="check"><input type="checkbox" id="docs" checked /> Also save the attached documents</label>
+    <button id="sendBtn">Send to IDEAS Dashboard</button>
+    <button id="disconnectBtn" class="secondary">Disconnect</button>
+  </div>
+  <div id="msg" class="msg"></div>
+  <script src="config.js"></script>
+  <script src="fetch-file.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

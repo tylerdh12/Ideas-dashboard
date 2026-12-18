@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "IDEAS Dashboard Clipper",
+  "version": "1.0.0",
+  "description": "Send the IDEAS opportunity you're looking at to the IDEAS Dashboard in one click.",
+  "action": { "default_popup": "popup.html", "default_title": "Send to IDEAS Dashboard" },
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["__DASHBOARD_ORIGIN__/*"],
+  "externally_connectable": { "matches": ["__DASHBOARD_ORIGIN__/*"] },
+  "background": { "service_worker": "background.js" },
+  "icons": { "128": "icons/icon128.png" }
+}

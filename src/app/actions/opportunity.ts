@@ -1,0 +1,229 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { queueIndex } from "@/lib/semantic";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import type { Stage } from "@/generated/prisma/enums";
+import { requireRole } from "@/lib/auth";
+import { audit, diff } from "@/lib/audit";
+import { db } from "@/lib/db";
+import { parseDate, parseMoney } from "@/lib/import";
+import { STAGES } from "@/lib/stages";
+import { ingestDocument, removeDocument, UploadError } from "@/lib/documents";
+
+export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
+
+const opt = (max = 500) => z.string().trim().max(max).transform((v) => v || null).nullable().optional();
+const DealFields = z.object({
+  ideasId: z.string().trim().min(3, "IDEAS ID is required").max(40).regex(/^[A-Za-z0-9-]+$/, "Letters, numbers and dashes only"),
+  title: z.string().trim().min(2, "Title is required").max(300),
+  tsrNumber: opt(60),
+  description: opt(20_000),
+  agency: opt(120),
+  contractingOffice: opt(200),
+  estimatedValue: z.string().optional().transform((v) => parseMoney(v)),
+  dueDate: z.string().optional().transform((v) => parseDate(v)),
+  closeDate: z.string().optional().transform((v) => parseDate(v)),
+  psmEmail: z.string().trim().max(200).optional().transform((v) => v || null).refine((v) => !v || /^[^@\s]+@[^@\s]+$/.test(v), "Not an email address"),
+  priority: z.enum(["LOW", "MEDIUM", "HIGH", ""]).optional().transform((v) => (v ? v : null)),
+  probability: z.string().optional().transform((v) => (v ? Math.max(0, Math.min(100, parseInt(v, 10))) : null)).refine((v) => v === null || Number.isFinite(v)),
+  incumbent: opt(200),
+  contractVehicle: opt(120),
+  setAside: opt(120),
+  competitors: opt(2000),
+  bidStrategy: opt(10_000),
+  internalNotes: opt(10_000),
+});
+
+const form = (fd: FormData) => Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>;
+const firstError = (e: z.ZodError) => e.issues[0]?.message ?? "Check the form";
+
+async function agencyId(name: string | null | undefined) {
+  if (!name) return null;
+  return (await db.agency.upsert({ where: { name }, create: { name }, update: {} })).id;
+}
+
+export async function checkDuplicate(ideasId: string) {
+  await requireRole("VIEWER");
+  const id = z.string().trim().max(40).parse(ideasId);
+  if (id.length < 3) return null;
+  return db.opportunity.findUnique({ where: { ideasId: id }, select: { id: true, title: true } });
+}
+
+export async function createOpportunity(_: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireRole("EDITOR");
+  const parsed = DealFields.safeParse(form(fd));
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  const { agency, ...d } = parsed.data;
+  const dup = await db.opportunity.findUnique({ where: { ideasId: d.ideasId }, select: { id: true } });
+  if (dup) return { error: `${d.ideasId} is already in the dashboard.` };
+  const created = await db.opportunity.create({
+    data: { ...d, agencyId: await agencyId(agency), source: "MANUAL", triagedAt: new Date(), triagedById: user.id, stageChanges: { create: { toStage: "NEW", changedById: user.id } } },
+  });
+  await audit({ actorId: user.id, action: "opportunity.create", entityType: "Opportunity", entityId: created.id, summary: `Created ${d.ideasId}` });
+  await queueIndex(created.id, user.id);
+  redirect(`/opportunities/${created.id}`);
+}
+
+export async function updateOpportunity(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireRole("EDITOR");
+  const parsed = DealFields.safeParse(form(fd));
+  if (!parsed.success) return { error: firstError(parsed.error) };
+  const before = await db.opportunity.findUniqueOrThrow({ where: { id }, include: { agency: true } });
+  const { agency, ideasId, ...d } = parsed.data;
+  if (ideasId !== before.ideasId) {
+    const clash = await db.opportunity.findUnique({ where: { ideasId }, select: { id: true } });
+    if (clash) return { error: `${ideasId} belongs to another deal` };
+  }
+  const plain = { ...d, ideasId, estimatedValue: d.estimatedValue };
+  const beforePlain = { ...before, estimatedValue: before.estimatedValue == null ? null : Number(before.estimatedValue) } as Record<string, unknown>;
+  const changes = diff(beforePlain, plain as Record<string, unknown>);
+  if ((agency ?? null) !== (before.agency?.name ?? null)) changes.agency = { from: before.agency?.name ?? null, to: agency ?? null };
+  if (!Object.keys(changes).length) return { ok: true, message: "No changes" };
+  // Edited fields become "locked": tracker syncs and re-captures won't overwrite them.
+  const locked = [...new Set([...before.lockedFields, ...Object.keys(changes)])];
+  await db.opportunity.update({ where: { id }, data: { ...plain, agencyId: await agencyId(agency), lockedFields: locked } });
+  // Encrypted fields are recorded as "changed" without their contents.
+  const redacted = Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, ["description", "internalNotes", "bidStrategy", "competitors", "psmEmail", "incumbent"].includes(k) ? { from: "(redacted)", to: "(redacted)" } : v]));
+  await audit({ actorId: user.id, action: "opportunity.update", entityType: "Opportunity", entityId: id, summary: `Edited ${Object.keys(changes).join(", ")}`, changes: redacted });
+  await queueIndex(id, user.id);
+  revalidatePath(`/opportunities/${id}`);
+  return { ok: true, message: "Saved" };
+}
+
+export async function moveStage(id: string, stage: Stage) {
+  const user = await requireRole("EDITOR");
+  if (!STAGES.includes(stage)) throw new Error("Bad stage");
+  const before = await db.opportunity.findUniqueOrThrow({ where: { id }, select: { stage: true, ideasId: true, submittedAt: true, lockedFields: true } });
+  if (before.stage === stage) return;
+  const now = new Date();
+  await db.opportunity.update({
+    where: { id },
+    data: {
+      stage,
+      submittedAt: stage === "SUBMITTED" && !before.submittedAt ? now : undefined,
+      decidedAt: stage === "WON" || stage === "LOST" ? now : undefined,
+      lockedFields: [...new Set([...before.lockedFields, "stage"])],
+      stageChanges: { create: { fromStage: before.stage, toStage: stage, changedById: user.id } },
+    },
+  });
+  await audit({ actorId: user.id, action: "opportunity.stage", entityType: "Opportunity", entityId: id, summary: `${before.ideasId}: ${before.stage} → ${stage}`, changes: { stage: { from: before.stage, to: stage } } });
+  revalidatePath("/pipeline");
+  revalidatePath(`/opportunities/${id}`);
+}
+
+export async function setOwners(id: string, memberIds: string[], leadId: string | null) {
+  const user = await requireRole("EDITOR");
+  const ids = z.array(z.string().max(40)).max(10).parse(memberIds);
+  const valid = await db.teamMember.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } });
+  const before = await db.opportunity.findUniqueOrThrow({ where: { id }, select: { lockedFields: true, owners: { include: { teamMember: true } } } });
+  await db.$transaction([
+    db.opportunityOwner.deleteMany({ where: { opportunityId: id } }),
+    db.opportunityOwner.createMany({ data: valid.map((m, i) => ({ opportunityId: id, teamMemberId: m.id, isLead: leadId ? m.id === leadId : i === 0 })) }),
+    db.opportunity.update({ where: { id }, data: { lockedFields: [...new Set([...before.lockedFields, "owners"])] } }),
+  ]);
+  await audit({
+    actorId: user.id, action: "opportunity.owners", entityType: "Opportunity", entityId: id, summary: `Owners set to ${valid.map((m) => m.name).join(", ") || "nobody"}`,
+    changes: { owners: { from: before.owners.map((o) => o.teamMember.name), to: valid.map((m) => m.name) } },
+  });
+  revalidatePath(`/opportunities/${id}`);
+}
+
+const Score = z.string().optional().transform((v) => (v ? parseInt(v, 10) : null)).refine((v) => v === null || (v >= 1 && v <= 5), "Scores are 1 to 5");
+const Scorecard = z.object({
+  scoreCustomer: Score, scoreTechnical: Score, scoreCompetitive: Score, scorePrice: Score, scoreCapacity: Score,
+  decision: z.enum(["UNDECIDED", "PURSUE", "NO_BID"]),
+  decisionRationale: opt(5000),
+});
+
+export async function saveScorecard(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireRole("EDITOR");
+  const p = Scorecard.safeParse(form(fd));
+  if (!p.success) return { error: firstError(p.error) };
+  const before = await db.opportunity.findUniqueOrThrow({ where: { id } });
+  const decisionChanged = p.data.decision !== before.decision;
+  if (p.data.decision !== "UNDECIDED" && !p.data.decisionRationale) return { error: "Add a sentence on why, so the team can learn from it later." };
+  await db.opportunity.update({
+    where: { id },
+    data: { ...p.data, ...(decisionChanged ? { decisionAt: new Date(), decisionById: user.id } : {}) },
+  });
+  if (decisionChanged && p.data.decision === "NO_BID" && !["WON", "LOST", "ARCHIVED"].includes(before.stage)) await moveStage(id, "ARCHIVED");
+  const { decisionRationale: _r, ...scored } = p.data;
+  void _r;
+  await audit({ actorId: user.id, action: "opportunity.scorecard", entityType: "Opportunity", entityId: id, summary: `Scorecard saved${decisionChanged ? `, decision ${p.data.decision}` : ""}`, changes: diff(before as unknown as Record<string, unknown>, scored) });
+  revalidatePath(`/opportunities/${id}`);
+  return { ok: true, message: "Saved" };
+}
+
+const Outcome = z.object({
+  result: z.enum(["WON", "LOST"]),
+  outcomeReason: z.string().trim().min(3, "Say briefly why we won or lost").max(5000),
+  awardedTo: opt(200),
+  awardValue: z.string().optional().transform((v) => parseMoney(v)),
+});
+
+export async function recordOutcome(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireRole("EDITOR");
+  const p = Outcome.safeParse(form(fd));
+  if (!p.success) return { error: firstError(p.error) };
+  const { result, ...rest } = p.data;
+  await db.opportunity.update({ where: { id }, data: rest });
+  await moveStage(id, result);
+  await audit({ actorId: user.id, action: "opportunity.outcome", entityType: "Opportunity", entityId: id, summary: `Recorded ${result.toLowerCase()}${rest.awardedTo ? ` (awarded to ${rest.awardedTo})` : ""}` });
+  revalidatePath(`/opportunities/${id}`);
+  return { ok: true, message: "Outcome recorded" };
+}
+
+export async function addNote(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireRole("EDITOR");
+  const body = z.string().trim().min(1).max(10_000).safeParse(fd.get("body"));
+  if (!body.success) return { error: "Write something first" };
+  await db.note.create({ data: { opportunityId: id, authorId: user.id, body: body.data } });
+  await db.opportunity.update({ where: { id }, data: { updatedAt: new Date() } });
+  await audit({ actorId: user.id, action: "note.add", entityType: "Opportunity", entityId: id, summary: "Added a note" });
+  await queueIndex(id, user.id);
+  revalidatePath(`/opportunities/${id}`);
+  return { ok: true };
+}
+
+/** Intake queue: keep (optionally assign) or archive a newly captured notice. */
+export async function triage(id: string, action: "keep" | "archive", ownerId?: string) {
+  const user = await requireRole("EDITOR");
+  await db.opportunity.update({ where: { id }, data: { triagedAt: new Date(), triagedById: user.id } });
+  if (action === "archive") await moveStage(id, "ARCHIVED");
+  else {
+    await moveStage(id, "UNDER_REVIEW");
+    if (ownerId) await setOwners(id, [ownerId], ownerId);
+  }
+  await audit({ actorId: user.id, action: "intake.triage", entityType: "Opportunity", entityId: id, summary: action === "archive" ? "Passed on this notice" : "Kept for review" });
+  revalidatePath("/intake");
+}
+
+export async function uploadDocuments(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
+  const user = await requireRole("EDITOR");
+  const files = fd.getAll("files").filter((f): f is File => f instanceof File && f.size > 0).slice(0, 20);
+  if (!files.length) return { error: "Choose at least one file" };
+  const problems: string[] = [];
+  let saved = 0;
+  for (const f of files) {
+    try {
+      const r = await ingestDocument({ opportunityId: id, fileName: f.name, bytes: Buffer.from(await f.arrayBuffer()), userId: user.id });
+      if (!r.duplicate) saved++;
+    } catch (e) {
+      problems.push(`${f.name}: ${e instanceof UploadError ? e.message : "upload failed"}`);
+      if (!(e instanceof UploadError)) console.error(e);
+    }
+  }
+  if (saved) await queueIndex(id, user.id);
+  revalidatePath(`/opportunities/${id}`);
+  return problems.length ? { error: `${saved} saved. ${problems.join("; ")}` } : { ok: true, message: `${saved} saved` };
+}
+
+export async function deleteDocument(docId: string) {
+  const user = await requireRole("EDITOR");
+  const d = await db.document.findUniqueOrThrow({ where: { id: docId }, select: { opportunityId: true } });
+  await removeDocument(docId, user.id);
+  revalidatePath(`/opportunities/${d.opportunityId}`);
+}
+

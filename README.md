@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# IDEAS Dashboard
 
-## Getting Started
+A deal tracker for DITCO IDEAS / DISA EIS solicitations: capture notices from IDEAS with one click, decide pursue or pass with a scorecard, keep every document and note in one place, and report on win/loss and who is covering what.
 
-First, run the development server:
+Rebuilt from the original Google Apps Script dashboard on a real stack:
+Next.js 16 (App Router) · TypeScript · Tailwind 4 · Prisma 7 · PostgreSQL · Auth.js · Recharts.
+Runs on N&T Workspaces and uses only the N&T Workspaces APIs for Google services and AI.
+
+## What it does
+
+| Area | Highlights |
+| --- | --- |
+| Capture | Chrome extension saves the open IDEAS notice and its attachments in one click, while you are signed in to IDEAS. No IDEAS password is ever stored. |
+| Intake queue | New notices wait here with an AI summary, "looks like past wins/losses" flags and a suggested owner. Keep or pass in one click. |
+| Deal page | Details, go/no-go scorecard with rationale, documents (encrypted), notes, AI tools, full history. |
+| Pipeline | Drag-and-drop kanban across New → Under Review → Strategy → Pursuing → Bid Prep → Submitted → Won/Lost/Archived. |
+| Alerts | Overdue, due soon and unowned, stale deals, overloaded people. Optional daily email digest from your own Gmail. |
+| Reports | Analytics (volume, coverage, agencies, win/loss reasons, who beat us), Risk & value, Compare deals side by side, export to Google Slides. |
+| AI | Deal brief, go/no-go with odds against past wins, risks, capture outline, Search by meaning, similar past deals. Gemini only, each person's own keys. |
+| Google Workspace | Per-deal Drive folder with Google Doc copies for Gemini, deadlines on your calendar, Meet reviews, Gemini meeting notes into the deal, and a live one-way Google Sheet mirror. |
+| Admin | Invite-only users, roles, team and owner-name mapping, CSV/tracker import, storage and job health, audit log, developer "view as". |
+
+## Roles
+
+| Role (shown as) | Can |
+| --- | --- |
+| Read-only (`VIEWER`) | See everything, change nothing. |
+| User (`EDITOR`) | Work deals: capture, edit, score, upload, notes, AI tools. |
+| Admin (`ADMIN`) | Everything above plus users and invitations, team, imports, audit log, storage. Only admins invite. |
+| Developer (`DEVELOPER`) | Everything an admin can, plus **View as** any user (read-only, banner, audited). Only a developer can grant Developer. |
+
+## Quick start (development)
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+pnpm install
+cp .env.example .env            # set APP_ENCRYPTION_KEY and AUTH_SECRET (openssl rand -base64 32)
+# Postgres 16 running locally, then:
+DB_SCHEMA=dev pnpm db:migrate
+DB_SCHEMA=dev pnpm db:seed      # 300 fake deals from Faker; refuses to run against prod
+pnpm dev                        # http://localhost:3000, dev login: dev@, admin@, user@, readonly@example.com
+pnpm worker                     # background jobs (sheet mirror, Drive copies, search indexing)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Checks: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Production
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+1. One Postgres database, schema `prod` (dev lives in schema `dev`), separate DB roles, TLS required. See [docs/DATABASE.md](docs/DATABASE.md).
+2. Set the production env (see `.env.example`). The app refuses to start with unsafe settings: KMS encryption, TLS, Workspaces sign-in, virus scanning, no dev login.
+3. `pnpm db:migrate` then run the web container and one `pnpm worker` (see `Dockerfile` / `docker-compose.yml`).
+4. Schedule `POST /api/cron/jobs` every minute (or run the worker), `/api/cron/digest` daily, `/api/cron/reconcile` nightly, with `Authorization: Bearer $CRON_TOKEN`.
+5. Invite the first Admin once: `pnpm admin:invite person@agency.example "Their Name"`. After that, admins invite everyone else in the app.
+6. Build and roll out the extension: [docs/EXTENSION.md](docs/EXTENSION.md).
 
-## Learn More
+More: [SECURITY.md](SECURITY.md) · [docs/WORKSPACES.md](docs/WORKSPACES.md) · [docs/AI.md](docs/AI.md) · [docs/DATABASE.md](docs/DATABASE.md) · [docs/EXTENSION.md](docs/EXTENSION.md)
 
-To learn more about Next.js, take a look at the following resources:
+## Data rules
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- No real deal or employee data is ever committed. Seed data is Faker only, with `example.com` emails, and the seed refuses to run outside development.
+- The database is the source of truth. The Google Sheet is a read-only mirror.
