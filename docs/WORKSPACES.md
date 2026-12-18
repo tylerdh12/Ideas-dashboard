@@ -34,4 +34,4 @@ People need **Google Calendar** connected under My Apps in Workspaces for sign-i
 
 ## Shared integration package
 
-`packages/workspaces-integrations` (separate branch/PR) is a typed client plus MCP and function-calling tool registry for the same API. The app can adopt it by supplying `workspacesToken(userId)` as its token provider and `audit()` as its audit hook.
+`packages/workspaces-integrations` is a typed client plus MCP and function-calling tool registry for the same API (46 tools across all eight services). Full endpoint reference, OpenAPI spec and wiring guide: [docs/integrations/workspaces](integrations/workspaces/README.md). The app can adopt it by supplying `workspacesToken(userId)` as its token provider and `audit()` as its audit hook.

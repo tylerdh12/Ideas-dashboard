@@ -1,0 +1,2548 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "N&T Workspaces Integration Actions API (Google Workspace)",
+    "version": "0.1.0",
+    "description": "Plain JSON endpoints behind the N&T Workspaces app integrations. Same per-user Bearer token as the N&T Workspaces MCP server. Transcribed from the in-app MCP Usage panels; fields marked ASSUMED were not stated there."
+  },
+  "servers": [
+    {
+      "url": "{actionsUrl}",
+      "variables": {
+        "actionsUrl": {
+          "default": "https://YOUR-WORKSPACES-HOST/app-integrations/api/actions",
+          "description": "Set to WORKSPACES_ACTIONS_URL"
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "bearer": []
+    }
+  ],
+  "paths": {
+    "/gdrive/search": {
+      "get": {
+        "operationId": "gdrive_search",
+        "summary": "Search Drive",
+        "description": "Find files in Google Drive by name or content. Returns file IDs to use with other tools.",
+        "tags": [
+          "Google Drive"
+        ],
+        "x-risk": "read",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Search text (file name or content)."
+            },
+            "description": "Search text (file name or content)."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "Max results.",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "description": "Max results."
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gdrive/file/{file_id}": {
+      "get": {
+        "operationId": "gdrive_read",
+        "summary": "Read file",
+        "description": "Read a Drive file's content. Google Docs export as plain text, Sheets as CSV.",
+        "tags": [
+          "Google Drive"
+        ],
+        "x-risk": "read",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Drive file ID."
+            },
+            "description": "Drive file ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gdrive/folder": {
+      "get": {
+        "operationId": "gdrive_list_folder",
+        "summary": "List folder",
+        "description": "List the files inside a Drive folder. Use folder_id=root for My Drive.",
+        "tags": [
+          "Google Drive"
+        ],
+        "x-risk": "read",
+        "parameters": [
+          {
+            "name": "folder_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Folder ID, or 'root'.",
+              "default": "root"
+            },
+            "description": "Folder ID, or 'root'."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "Max results.",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            },
+            "description": "Max results."
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gdrive/folder/create": {
+      "post": {
+        "operationId": "gdrive_create_folder",
+        "summary": "Create folder",
+        "description": "Create a new folder in Drive, optionally inside a parent folder.",
+        "tags": [
+          "Google Drive"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "description": "Folder name.",
+                    "minLength": 1
+                  },
+                  "parent_id": {
+                    "type": "string",
+                    "description": "Parent folder ID. Omit for My Drive root."
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gdrive/doc/create": {
+      "post": {
+        "operationId": "gdrive_create_doc",
+        "summary": "Create Google Doc in folder",
+        "description": "Create a new Google Doc with optional content, optionally inside a folder.",
+        "tags": [
+          "Google Drive"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "Document title.",
+                    "minLength": 1
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "Initial plain-text content."
+                  },
+                  "folder_id": {
+                    "type": "string",
+                    "description": "Folder ID to create the doc in."
+                  }
+                },
+                "required": [
+                  "title"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gdrive/doc/append": {
+      "post": {
+        "operationId": "gdrive_append_doc",
+        "summary": "Append to Doc",
+        "description": "Append text to the end of an existing Google Doc.",
+        "tags": [
+          "Google Drive"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file_id": {
+                    "type": "string",
+                    "description": "Google Doc file ID."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "Text to append."
+                  }
+                },
+                "required": [
+                  "file_id",
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gdrive/share": {
+      "post": {
+        "operationId": "gdrive_share",
+        "summary": "Share file",
+        "description": "Share a Drive file with a person, or make it available to anyone with the link (omit email). This changes who can see data: always confirm with the user.\n\nOmitting email makes the file available to anyone with the link.\nASSUMED: role values reader/commenter/writer (Drive API names).",
+        "tags": [
+          "Google Drive"
+        ],
+        "x-risk": "external",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file_id": {
+                    "type": "string",
+                    "description": "Drive file ID."
+                  },
+                  "email": {
+                    "type": "string",
+                    "description": "Email of the person to share with. Omit for anyone-with-link.",
+                    "format": "email"
+                  },
+                  "role": {
+                    "type": "string",
+                    "description": "Access level. ASSUMED values follow the Drive API: reader, commenter, writer.",
+                    "enum": [
+                      "reader",
+                      "commenter",
+                      "writer"
+                    ]
+                  }
+                },
+                "required": [
+                  "file_id",
+                  "role"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gdrive/move": {
+      "post": {
+        "operationId": "gdrive_move",
+        "summary": "Move file",
+        "description": "Move a file to another folder.",
+        "tags": [
+          "Google Drive"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file_id": {
+                    "type": "string",
+                    "description": "Drive file ID."
+                  },
+                  "new_folder_id": {
+                    "type": "string",
+                    "description": "Destination folder ID."
+                  },
+                  "old_folder_id": {
+                    "type": "string",
+                    "description": "Current folder ID (removes the file from it)."
+                  }
+                },
+                "required": [
+                  "file_id",
+                  "new_folder_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gdrive/copy": {
+      "post": {
+        "operationId": "gdrive_copy",
+        "summary": "Copy file",
+        "description": "Copy a file, optionally renaming it and placing it in a folder.",
+        "tags": [
+          "Google Drive"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file_id": {
+                    "type": "string",
+                    "description": "Drive file ID to copy."
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Name for the copy."
+                  },
+                  "folder_id": {
+                    "type": "string",
+                    "description": "Folder ID for the copy."
+                  }
+                },
+                "required": [
+                  "file_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gdrive/trash": {
+      "post": {
+        "operationId": "gdrive_trash",
+        "summary": "Trash file",
+        "description": "Move a file to the Drive trash. Always confirm with the user first.",
+        "tags": [
+          "Google Drive"
+        ],
+        "x-risk": "destructive",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "file_id": {
+                    "type": "string",
+                    "description": "Drive file ID."
+                  }
+                },
+                "required": [
+                  "file_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gdocs/document/{document_id}": {
+      "get": {
+        "operationId": "gdocs_read",
+        "summary": "Read Doc",
+        "description": "Return the full body of a Google Doc as plain text (tables flattened).",
+        "tags": [
+          "Google Docs"
+        ],
+        "x-risk": "read",
+        "parameters": [
+          {
+            "name": "document_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Google Doc ID."
+            },
+            "description": "Google Doc ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gdocs/document": {
+      "post": {
+        "operationId": "gdocs_create",
+        "summary": "Create Doc",
+        "description": "Create a new Google Doc in My Drive, optionally pre-filled with content.",
+        "tags": [
+          "Google Docs"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "Document title.",
+                    "minLength": 1
+                  },
+                  "content": {
+                    "type": "string",
+                    "description": "Initial plain-text content."
+                  }
+                },
+                "required": [
+                  "title"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gdocs/document/append": {
+      "post": {
+        "operationId": "gdocs_append",
+        "summary": "Append to Doc",
+        "description": "Add text to the end of a Google Doc.",
+        "tags": [
+          "Google Docs"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "document_id": {
+                    "type": "string",
+                    "description": "Google Doc ID."
+                  },
+                  "text": {
+                    "type": "string",
+                    "description": "Text to append."
+                  }
+                },
+                "required": [
+                  "document_id",
+                  "text"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gdocs/document/replace": {
+      "post": {
+        "operationId": "gdocs_replace_text",
+        "summary": "Find and replace in Doc",
+        "description": "Find and replace text everywhere in a Google Doc.",
+        "tags": [
+          "Google Docs"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "document_id": {
+                    "type": "string",
+                    "description": "Google Doc ID."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Text to find.",
+                    "minLength": 1
+                  },
+                  "replace": {
+                    "type": "string",
+                    "description": "Replacement text (may be empty)."
+                  },
+                  "match_case": {
+                    "type": "boolean",
+                    "description": "Case-sensitive match.",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "document_id",
+                  "find",
+                  "replace"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gsheets/spreadsheet/{spreadsheet_id}": {
+      "get": {
+        "operationId": "gsheets_info",
+        "summary": "Spreadsheet info",
+        "description": "Call this first. Returns tab names, sheet IDs and sizes for a spreadsheet.",
+        "tags": [
+          "Google Sheets"
+        ],
+        "x-risk": "read",
+        "parameters": [
+          {
+            "name": "spreadsheet_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Spreadsheet ID."
+            },
+            "description": "Spreadsheet ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gsheets/values": {
+      "get": {
+        "operationId": "gsheets_read",
+        "summary": "Read range",
+        "description": "Read an A1 range (e.g. Sheet1!A1:D50) as CSV, or every tab when range is omitted. render=unformatted gives plain numbers to calculate with.\n\nASSUMED: render values other than 'unformatted' (docs only show unformatted).",
+        "tags": [
+          "Google Sheets"
+        ],
+        "x-risk": "read",
+        "parameters": [
+          {
+            "name": "spreadsheet_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Spreadsheet ID."
+            },
+            "description": "Spreadsheet ID."
+          },
+          {
+            "name": "range",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "A1 range, e.g. Sheet1!A1:D50. Omit to read every tab."
+            },
+            "description": "A1 range, e.g. Sheet1!A1:D50. Omit to read every tab."
+          },
+          {
+            "name": "render",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Value rendering.",
+              "enum": [
+                "formatted",
+                "unformatted",
+                "formula"
+              ]
+            },
+            "description": "Value rendering."
+          },
+          {
+            "name": "max_rows",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "Row cap.",
+              "minimum": 1,
+              "maximum": 10000,
+              "default": 500
+            },
+            "description": "Row cap."
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gsheets/spreadsheet": {
+      "post": {
+        "operationId": "gsheets_create",
+        "summary": "Create spreadsheet",
+        "description": "Create a new spreadsheet, optionally pre-filled with a 2-D array of values.",
+        "tags": [
+          "Google Sheets"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "Spreadsheet title.",
+                    "minLength": 1
+                  },
+                  "sheet_title": {
+                    "type": "string",
+                    "description": "Name of the first tab."
+                  },
+                  "values": {
+                    "type": "array",
+                    "description": "Rows of cell values, e.g. [[\"Month\",\"Rev\"],[\"Jan\",100]].",
+                    "items": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  }
+                },
+                "required": [
+                  "title"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gsheets/values/update": {
+      "post": {
+        "operationId": "gsheets_update",
+        "summary": "Overwrite range",
+        "description": "Overwrite a range with a 2-D array of values.",
+        "tags": [
+          "Google Sheets"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "spreadsheet_id": {
+                    "type": "string",
+                    "description": "Spreadsheet ID."
+                  },
+                  "range": {
+                    "type": "string",
+                    "description": "A1 range to write, e.g. Sheet1!A1."
+                  },
+                  "values": {
+                    "type": "array",
+                    "description": "Rows of cell values.",
+                    "items": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "raw": {
+                    "type": "boolean",
+                    "description": "Store values literally instead of USER_ENTERED.",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "spreadsheet_id",
+                  "range",
+                  "values"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gsheets/values/append": {
+      "post": {
+        "operationId": "gsheets_append",
+        "summary": "Append rows",
+        "description": "Add rows after the last row of a range/table.",
+        "tags": [
+          "Google Sheets"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "spreadsheet_id": {
+                    "type": "string",
+                    "description": "Spreadsheet ID."
+                  },
+                  "range": {
+                    "type": "string",
+                    "description": "A1 range identifying the table, e.g. Log!A1."
+                  },
+                  "values": {
+                    "type": "array",
+                    "description": "Rows to append.",
+                    "items": {
+                      "type": "array",
+                      "items": {}
+                    }
+                  },
+                  "raw": {
+                    "type": "boolean",
+                    "description": "Store values literally instead of USER_ENTERED.",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "spreadsheet_id",
+                  "range",
+                  "values"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gsheets/sheet/add": {
+      "post": {
+        "operationId": "gsheets_add_tab",
+        "summary": "Add tab",
+        "description": "Add a new tab to a spreadsheet.",
+        "tags": [
+          "Google Sheets"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "spreadsheet_id": {
+                    "type": "string",
+                    "description": "Spreadsheet ID."
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "New tab name.",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "spreadsheet_id",
+                  "title"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gslides/presentation/{presentation_id}": {
+      "get": {
+        "operationId": "gslides_read",
+        "summary": "Read deck",
+        "description": "Every slide in order with slide IDs: text, tables row by row, speaker notes and linked charts.\n\nASSUMED: first_slide is sent as a query parameter (HTTP docs show only the path).",
+        "tags": [
+          "Google Slides"
+        ],
+        "x-risk": "read",
+        "parameters": [
+          {
+            "name": "presentation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Presentation ID."
+            },
+            "description": "Presentation ID."
+          },
+          {
+            "name": "first_slide",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "1-based slide to start from (for long decks).",
+              "minimum": 1
+            },
+            "description": "1-based slide to start from (for long decks)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gslides/presentation": {
+      "post": {
+        "operationId": "gslides_create",
+        "summary": "Create deck",
+        "description": "Create a new, empty presentation in My Drive.",
+        "tags": [
+          "Google Slides"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "Presentation title.",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "title"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gslides/slide": {
+      "post": {
+        "operationId": "gslides_add_slide",
+        "summary": "Add slide",
+        "description": "Append a slide with an optional title and body.",
+        "tags": [
+          "Google Slides"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "presentation_id": {
+                    "type": "string",
+                    "description": "Presentation ID."
+                  },
+                  "title": {
+                    "type": "string",
+                    "description": "Slide title (layouts with a title placeholder only)."
+                  },
+                  "body": {
+                    "type": "string",
+                    "description": "Slide body text (layouts with a body placeholder only)."
+                  },
+                  "layout": {
+                    "type": "string",
+                    "description": "Slide layout.",
+                    "enum": [
+                      "TITLE_AND_BODY",
+                      "TITLE",
+                      "TITLE_ONLY",
+                      "SECTION_HEADER",
+                      "BLANK"
+                    ],
+                    "default": "TITLE_AND_BODY"
+                  }
+                },
+                "required": [
+                  "presentation_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gslides/presentation/replace": {
+      "post": {
+        "operationId": "gslides_replace_text",
+        "summary": "Find and replace in deck",
+        "description": "Replace placeholder text across every slide (template filling).",
+        "tags": [
+          "Google Slides"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "presentation_id": {
+                    "type": "string",
+                    "description": "Presentation ID."
+                  },
+                  "find": {
+                    "type": "string",
+                    "description": "Text to find, e.g. {{QUARTER}}.",
+                    "minLength": 1
+                  },
+                  "replace": {
+                    "type": "string",
+                    "description": "Replacement text."
+                  },
+                  "match_case": {
+                    "type": "boolean",
+                    "description": "Case-sensitive match.",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "presentation_id",
+                  "find",
+                  "replace"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gmail/search": {
+      "get": {
+        "operationId": "gmail_search",
+        "summary": "Search mail",
+        "description": "Search messages with Gmail query syntax (e.g. from:alice subject:report). Returns message IDs and snippets.",
+        "tags": [
+          "Gmail"
+        ],
+        "x-risk": "read",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Gmail search query."
+            },
+            "description": "Gmail search query."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "Max results.",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 20
+            },
+            "description": "Max results."
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gmail/message/{message_id}": {
+      "get": {
+        "operationId": "gmail_read",
+        "summary": "Read message",
+        "description": "Read the full body of a message.",
+        "tags": [
+          "Gmail"
+        ],
+        "x-risk": "read",
+        "parameters": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Gmail message ID."
+            },
+            "description": "Gmail message ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gmail/labels": {
+      "get": {
+        "operationId": "gmail_list_labels",
+        "summary": "List labels",
+        "description": "List the user's Gmail labels and their IDs (needed for gmail_batch_modify).",
+        "tags": [
+          "Gmail"
+        ],
+        "x-risk": "read",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gmail/send": {
+      "post": {
+        "operationId": "gmail_send",
+        "summary": "Send email",
+        "description": "Send a plain-text email. Sends immediately and cannot be undone: always confirm recipients and text with the user.",
+        "tags": [
+          "Gmail"
+        ],
+        "x-risk": "external",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "to": {
+                    "type": "string",
+                    "description": "Recipient address(es), comma-separated."
+                  },
+                  "subject": {
+                    "type": "string",
+                    "description": "Subject line."
+                  },
+                  "body": {
+                    "type": "string",
+                    "description": "Plain-text body."
+                  },
+                  "cc": {
+                    "type": "string",
+                    "description": "CC address(es), comma-separated."
+                  }
+                },
+                "required": [
+                  "to",
+                  "subject",
+                  "body"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gmail/reply": {
+      "post": {
+        "operationId": "gmail_reply",
+        "summary": "Reply",
+        "description": "Reply to a message in the same thread. reply_all includes every original recipient.",
+        "tags": [
+          "Gmail"
+        ],
+        "x-risk": "external",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message_id": {
+                    "type": "string",
+                    "description": "Message ID to reply to."
+                  },
+                  "body": {
+                    "type": "string",
+                    "description": "Plain-text reply body."
+                  },
+                  "reply_all": {
+                    "type": "boolean",
+                    "description": "Reply to all recipients.",
+                    "default": false
+                  }
+                },
+                "required": [
+                  "message_id",
+                  "body"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gmail/draft": {
+      "post": {
+        "operationId": "gmail_draft",
+        "summary": "Create draft",
+        "description": "Save a draft (not sent). Safe way to prepare an email for the user to review and send themselves.",
+        "tags": [
+          "Gmail"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "to": {
+                    "type": "string",
+                    "description": "Recipient address(es), comma-separated."
+                  },
+                  "subject": {
+                    "type": "string",
+                    "description": "Subject line."
+                  },
+                  "body": {
+                    "type": "string",
+                    "description": "Plain-text body."
+                  },
+                  "thread_id": {
+                    "type": "string",
+                    "description": "Thread ID to attach the draft to (for replies)."
+                  }
+                },
+                "required": [
+                  "subject",
+                  "body"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gmail/label": {
+      "post": {
+        "operationId": "gmail_label",
+        "summary": "Label message",
+        "description": "Add or remove labels on one message (e.g. mark done, archive by removing INBOX).",
+        "tags": [
+          "Gmail"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "message_id": {
+                    "type": "string",
+                    "description": "Gmail message ID."
+                  },
+                  "add": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Labels to add."
+                  },
+                  "remove": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Labels to remove."
+                  }
+                },
+                "required": [
+                  "message_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gmail/batchModify": {
+      "post": {
+        "operationId": "gmail_batch_modify",
+        "summary": "Bulk label",
+        "description": "Add/remove label IDs on up to 1000 messages at once. Get label IDs from gmail_list_labels.",
+        "tags": [
+          "Gmail"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "ids": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Message IDs (max 1000).",
+                    "minItems": 1,
+                    "maxItems": 1000
+                  },
+                  "addLabelIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Label IDs to add."
+                  },
+                  "removeLabelIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Label IDs to remove."
+                  }
+                },
+                "required": [
+                  "ids"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gcalendar/calendars": {
+      "get": {
+        "operationId": "gcalendar_list_calendars",
+        "summary": "List calendars",
+        "description": "List all calendars the user can access.",
+        "tags": [
+          "Google Calendar"
+        ],
+        "x-risk": "read",
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gcalendar/events": {
+      "get": {
+        "operationId": "gcalendar_list_events",
+        "summary": "List events",
+        "description": "List events in a time range.",
+        "tags": [
+          "Google Calendar"
+        ],
+        "x-risk": "read",
+        "parameters": [
+          {
+            "name": "start",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Range start. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+            },
+            "description": "Range start. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+          },
+          {
+            "name": "end",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date-time",
+              "description": "Range end. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+            },
+            "description": "Range end. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "Max results.",
+              "minimum": 1,
+              "maximum": 250,
+              "default": 20
+            },
+            "description": "Max results."
+          },
+          {
+            "name": "calendar_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Calendar ID.",
+              "default": "primary"
+            },
+            "description": "Calendar ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gcalendar/event/{event_id}": {
+      "get": {
+        "operationId": "gcalendar_get_event",
+        "summary": "Get event",
+        "description": "Full event details including attendees and Meet link.",
+        "tags": [
+          "Google Calendar"
+        ],
+        "x-risk": "read",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event ID."
+            },
+            "description": "Event ID."
+          },
+          {
+            "name": "calendar_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Calendar ID.",
+              "default": "primary"
+            },
+            "description": "Calendar ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gcalendar/event": {
+      "post": {
+        "operationId": "gcalendar_create_event",
+        "summary": "Create event",
+        "description": "Create an event. Adding attendees sends them invitations: confirm with the user.",
+        "tags": [
+          "Google Calendar"
+        ],
+        "x-risk": "external",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "summary": {
+                    "type": "string",
+                    "description": "Event title."
+                  },
+                  "start": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Start time. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "End time. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Event description."
+                  },
+                  "location": {
+                    "type": "string",
+                    "description": "Location."
+                  },
+                  "attendees": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Attendee email addresses."
+                  },
+                  "calendar_id": {
+                    "type": "string",
+                    "description": "Calendar ID.",
+                    "default": "primary"
+                  }
+                },
+                "required": [
+                  "summary",
+                  "start",
+                  "end"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gcalendar/event/{event_id}/update": {
+      "post": {
+        "operationId": "gcalendar_update_event",
+        "summary": "Update event",
+        "description": "Update an event. Only the fields you pass change.\n\nASSUMED: updatable fields mirror gcalendar_create_event (docs say only 'event_id, ...').",
+        "tags": [
+          "Google Calendar"
+        ],
+        "x-risk": "external",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event ID."
+            },
+            "description": "Event ID."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "summary": {
+                    "type": "string",
+                    "description": "New title."
+                  },
+                  "start": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "New start time. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "New end time. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "New description."
+                  },
+                  "location": {
+                    "type": "string",
+                    "description": "New location."
+                  },
+                  "attendees": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Replacement attendee list."
+                  },
+                  "calendar_id": {
+                    "type": "string",
+                    "description": "Calendar ID.",
+                    "default": "primary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gcalendar/event/{event_id}/delete": {
+      "post": {
+        "operationId": "gcalendar_delete_event",
+        "summary": "Delete event",
+        "description": "Cancel/delete an event. Attendees are notified. Always confirm first.",
+        "tags": [
+          "Google Calendar"
+        ],
+        "x-risk": "destructive",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event ID."
+            },
+            "description": "Event ID."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "calendar_id": {
+                    "type": "string",
+                    "description": "Calendar ID.",
+                    "default": "primary"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gcalendar/event/{event_id}/rsvp": {
+      "post": {
+        "operationId": "gcalendar_rsvp",
+        "summary": "RSVP",
+        "description": "Respond to an event invitation.\n\nASSUMED: response values accepted/declined/tentative (Calendar API names).",
+        "tags": [
+          "Google Calendar"
+        ],
+        "x-risk": "external",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Event ID."
+            },
+            "description": "Event ID."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "response": {
+                    "type": "string",
+                    "description": "Response. ASSUMED Calendar API values.",
+                    "enum": [
+                      "accepted",
+                      "declined",
+                      "tentative"
+                    ]
+                  },
+                  "calendar_id": {
+                    "type": "string",
+                    "description": "Calendar ID.",
+                    "default": "primary"
+                  }
+                },
+                "required": [
+                  "response"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gcalendar/freebusy": {
+      "post": {
+        "operationId": "gcalendar_free_busy",
+        "summary": "Free/busy",
+        "description": "Check free/busy availability for one or more people.",
+        "tags": [
+          "Google Calendar"
+        ],
+        "x-risk": "read",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "emails": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Email addresses to check.",
+                    "minItems": 1
+                  },
+                  "start": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Window start. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Window end. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+                  }
+                },
+                "required": [
+                  "emails",
+                  "start",
+                  "end"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gmeet/space": {
+      "post": {
+        "operationId": "gmeet_create_space",
+        "summary": "Instant Meet room",
+        "description": "Create an instant meeting room. Returns the join URL and code.",
+        "tags": [
+          "Google Meet"
+        ],
+        "x-risk": "write",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gmeet/scheduled": {
+      "post": {
+        "operationId": "gmeet_schedule",
+        "summary": "Schedule Meet call",
+        "description": "Create a calendar event with a Meet link auto-attached. Invites attendees: confirm first.",
+        "tags": [
+          "Google Meet"
+        ],
+        "x-risk": "external",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "description": "Meeting title."
+                  },
+                  "start": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "Start time. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "End time. ISO 8601 with timezone offset, e.g. 2026-09-10T14:00:00-04:00."
+                  },
+                  "attendees": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    },
+                    "description": "Attendee email addresses."
+                  },
+                  "description": {
+                    "type": "string",
+                    "description": "Description / agenda."
+                  },
+                  "calendar_id": {
+                    "type": "string",
+                    "description": "Calendar ID.",
+                    "default": "primary"
+                  }
+                },
+                "required": [
+                  "title",
+                  "start",
+                  "end"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gemini_notes/meetings": {
+      "get": {
+        "operationId": "gemini_list_meetings",
+        "summary": "List recent meetings",
+        "description": "List recent Google Meet conference records (IDs for gemini_get_transcript).",
+        "tags": [
+          "Gemini Notes"
+        ],
+        "x-risk": "read",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "Max results (cap 50).",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 10
+            },
+            "description": "Max results (cap 50)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gemini_notes/transcript": {
+      "get": {
+        "operationId": "gemini_get_transcript",
+        "summary": "Get transcript",
+        "description": "Fetch a meeting's full transcript with speaker labels and timestamps.",
+        "tags": [
+          "Gemini Notes"
+        ],
+        "x-risk": "read",
+        "parameters": [
+          {
+            "name": "record_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Conference record ID from gemini_list_meetings."
+            },
+            "description": "Conference record ID from gemini_list_meetings."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "Max transcript entries (cap 1000).",
+              "minimum": 1,
+              "maximum": 1000,
+              "default": 200
+            },
+            "description": "Max transcript entries (cap 1000)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gemini_notes/notes": {
+      "get": {
+        "operationId": "gemini_list_notes",
+        "summary": "List Gemini notes",
+        "description": "List Gemini-generated meeting notes docs saved to Drive, optionally filtered by search text.",
+        "tags": [
+          "Gemini Notes"
+        ],
+        "x-risk": "read",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "description": "Max results (cap 50).",
+              "minimum": 1,
+              "maximum": 50,
+              "default": 20
+            },
+            "description": "Max results (cap 50)."
+          },
+          {
+            "name": "search",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Text to filter notes by."
+            },
+            "description": "Text to filter notes by."
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    },
+    "/gemini_notes/notes/{file_id}": {
+      "get": {
+        "operationId": "gemini_get_note_content",
+        "summary": "Read Gemini note",
+        "description": "Export a Gemini notes doc as plain text.",
+        "tags": [
+          "Gemini Notes"
+        ],
+        "x-risk": "read",
+        "parameters": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "Notes doc file ID."
+            },
+            "description": "Notes doc file ID."
+          }
+        ],
+        "responses": {
+          "200": {
+            "$ref": "#/components/responses/Success"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotConnected"
+          },
+          "502": {
+            "$ref": "#/components/responses/ProviderRejected"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Per-user token from API Token → API & CLI → Generate Token."
+      }
+    },
+    "responses": {
+      "Success": {
+        "description": "Success envelope",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {
+                  "const": true
+                }
+              },
+              "required": [
+                "success"
+              ],
+              "additionalProperties": true
+            }
+          }
+        }
+      },
+      "Unauthorized": {
+        "description": "Missing, expired or invalid token",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {
+                  "const": false
+                },
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "success",
+                "error"
+              ]
+            }
+          }
+        }
+      },
+      "NotConnected": {
+        "description": "The user has not connected this Google service",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {
+                  "const": false
+                },
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "success",
+                "error"
+              ]
+            }
+          }
+        }
+      },
+      "ProviderRejected": {
+        "description": "Google's own API rejected the call",
+        "content": {
+          "application/json": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "success": {
+                  "const": false
+                },
+                "error": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "success",
+                "error"
+              ]
+            }
+          }
+        }
+      }
+    }
+  }
+}
