@@ -140,6 +140,8 @@ export async function importRows(
         userAgency: get("userAgency") ?? null,
       };
       const noBid = get("noBidReason");
+      let dealId = ideasId;
+      let orphanAmendment: string | null = null;
       // Amendments (…-0001) belong to their parent deal; they're recorded with it, not created as a deal.
       const { base, amendment } = parseIdeasId(ideasId);
       if (amendment) {
@@ -155,25 +157,32 @@ export async function importRows(
           continue;
         }
         if (known) { result.unchanged++; result.preview.push({ ideasId, action: "unchanged", title: incoming.title }); continue; }
+        // Parent not tracked yet: create it under its base number and record the amendment on it.
+        orphanAmendment = ideasId;
+        dealId = base;
       }
-      const existing = await db.opportunity.findUnique({ where: { ideasId }, include: { agency: true } });
+      const existing = await db.opportunity.findUnique({ where: { ideasId: dealId }, include: { agency: true } });
 
       if (!existing) {
         result.created++;
-        result.preview.push({ ideasId, action: "create", title: incoming.title });
+        result.preview.push({ ideasId: dealId, action: "create", title: incoming.title, ...(orphanAmendment ? { changes: [`amendment ${orphanAmendment}`] } : {}) });
         if (opts.dryRun) continue;
         const agency = agencyName ? await db.agency.upsert({ where: { name: agencyName }, create: { name: agencyName }, update: {} }) : null;
         const { memberIds, unresolved: u } = await resolveOwners(db, incoming.ownerRaw);
         u.forEach((x) => unresolved.add(x));
         const createdAt = parseDate(get("createdAt")) ?? new Date();
-        await db.opportunity.create({
+        const created = await db.opportunity.create({
           data: {
-            ideasId, ...incoming, agencyId: agency?.id, source: opts.source, createdAt,
+            ideasId: dealId, ...incoming, agencyId: agency?.id, source: opts.source, createdAt,
             ...(noBid ? { noBidReasons: guessNoBidReasons(noBid), noBidOther: noBid } : {}),
             owners: { create: memberIds.map((id, i) => ({ teamMemberId: id, isLead: i === 0 })) },
             stageChanges: { create: { toStage: incoming.stage, changedAt: createdAt } },
           },
         });
+        if (orphanAmendment) {
+          const { recordAmendment } = await import("./amendments");
+          await recordAmendment({ parentId: created.id, ideasId: orphanAmendment, userId: opts.actorId ?? null, fields: {} });
+        }
         continue;
       }
 

@@ -3,6 +3,22 @@
 All notable changes to the IDEAS Dashboard. Versions follow [semantic versioning](https://semver.org).
 Production runs releases cut from `main` (see [docs/DEPLOY.md](docs/DEPLOY.md)).
 
+## [1.0.1] - Unreleased
+
+### Fixed
+- Marking a document or a whole deal as CUI now trashes its existing Google Drive copies (with the
+  acting user's Workspaces token) so Gemini in Workspace can no longer read them. Copies that can't be
+  removed are flagged on the document for manual removal.
+- Applying a "no bid" notice from the outcome inbox now records a real no-bid decision (reason
+  "Other: From award mailbox notice", decision date, reversal flag if the deal was Pursue) instead of
+  only archiving the deal.
+- An older amendment captured after a newer one is recorded but no longer overwrites the newer values.
+- Creating or importing an amendment whose parent isn't tracked yet creates the parent under its base
+  number and records the amendment on it, as browser capture already did.
+- The outcome mailbox scan no longer stops at 100 messages: when the search is full it re-runs one
+  day at a time.
+- Applying AI intake details locks those fields so tracker syncs and amendments don't overwrite them.
+
 ## [1.0.0] - 2026-12-18
 
 First release of the rebuilt IDEAS Dashboard, replacing the Apps Script web app. Development data is

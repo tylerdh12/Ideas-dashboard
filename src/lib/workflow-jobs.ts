@@ -4,7 +4,7 @@ import { env } from "./env";
 import { audit } from "./audit";
 import { enqueue, registerJob } from "./jobs";
 import { notifyAdmins } from "./notify";
-import { classifyOutcome } from "./outcome-mail";
+import { classifyOutcome, dayWindows } from "./outcome-mail";
 import { readCounter, bumpCounter } from "./settings";
 import { ensureWorkspacesFolder } from "./drive-sync";
 import { workspacesDrive, workspacesGmail, workspacesToken } from "./workspaces";
@@ -67,6 +67,20 @@ export async function queueBidFolders(opportunityId: string, userId: string) {
   await enqueue("drive.bidFolders", { opportunityId, userId }, `bidfolders:${opportunityId}`);
 }
 
+const GMAIL_PAGE = 100; // the Workspaces search returns at most this many, with no paging
+
+async function searchAll(token: string, query: string) {
+  const first = await workspacesGmail.search(token, query, GMAIL_PAGE);
+  if (first.length < GMAIL_PAGE) return first;
+  const seen = new Map(first.map((m) => [m.id, m]));
+  for (const q of dayWindows(query)) {
+    const day = await workspacesGmail.search(token, q, GMAIL_PAGE);
+    if (day.length >= GMAIL_PAGE) console.warn(`outcome scan: ${q.slice(0, 40)} hit the ${GMAIL_PAGE}-message cap; some notices may be missed`);
+    for (const m of day) seen.set(m.id, m);
+  }
+  return [...seen.values()];
+}
+
 /**
  * Win/loss capture from email (engineering team, Dec 7). Reads the outcomes mailbox, matches notices to
  * deals by IDEAS number, and queues suggestions for an admin to apply. Nothing changes on its own.
@@ -77,7 +91,7 @@ export async function scanOutcomeMailbox() {
   const token = owner ? await workspacesToken(owner.id) : null;
   if (!token) return { skipped: "mailbox owner has no Workspaces token" };
   const ours = env.OUR_COMPANY_NAMES.split(",");
-  const found = await workspacesGmail.search(token, env.OUTCOME_MAIL_QUERY, 100);
+  const found = await searchAll(token, env.OUTCOME_MAIL_QUERY);
   let added = 0;
   for (const m of found) {
     if (await db.outcomeSuggestion.findUnique({ where: { messageId: m.id }, select: { id: true } })) continue;

@@ -7,6 +7,7 @@ import { audit } from "@/lib/audit";
 import { db } from "@/lib/db";
 import { parseDate } from "@/lib/import";
 import { notifyMembers } from "@/lib/notify";
+import { removeDriveCopies } from "@/lib/drive-sync";
 import type { ActionState } from "./opportunity";
 
 const form = (fd: FormData) => Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>;
@@ -123,7 +124,10 @@ export async function unlinkOpportunity(linkId: string) {
 export async function setDocumentCui(docId: string, cui: boolean) {
   const user = await requireRole("EDITOR");
   const d = await db.document.update({ where: { id: docId }, data: { cui } });
-  if (cui) await db.embedding.deleteMany({ where: { sourceType: "DOCUMENT", sourceId: docId } });
+  if (cui) {
+    await db.embedding.deleteMany({ where: { sourceType: "DOCUMENT", sourceId: docId } });
+    await removeDriveCopies({ documentId: docId }, user.id);
+  }
   await audit({ actorId: user.id, action: cui ? "document.cui" : "document.uncui", entityType: "Opportunity", entityId: d.opportunityId, summary: `${cui ? "Marked" : "Unmarked"} ${d.fileName} as CUI` });
   page(d.opportunityId);
 }
@@ -155,7 +159,13 @@ export async function applyAiDetails(id: string, input: z.infer<typeof Details>)
   if (p.lpta != null) data.lpta = p.lpta;
   if (p.eInvoicing != null) data.eInvoicing = p.eInvoicing;
   if (p.setAside) data.setAside = p.setAside;
-  if (Object.keys(data).length) await db.opportunity.update({ where: { id }, data });
+  if (Object.keys(data).length) {
+    // Someone chose these values, so later syncs and amendments must not overwrite them.
+    const cur = await db.opportunity.findUniqueOrThrow({ where: { id }, select: { lockedFields: true } });
+    const applied = Object.keys(data).filter((k) => k !== "locationNeedsReview");
+    data.lockedFields = [...new Set([...cur.lockedFields, ...applied])];
+    await db.opportunity.update({ where: { id }, data });
+  }
   let owner = "";
   if (p.ownerName) {
     const m = await db.teamMember.findFirst({ where: { name: p.ownerName, active: true } });
@@ -169,7 +179,7 @@ export async function applyAiDetails(id: string, input: z.infer<typeof Details>)
       }
     }
   }
-  await audit({ actorId: user.id, action: "ai.details.apply", entityType: "Opportunity", entityId: id, summary: `Applied AI intake details: ${[...Object.keys(data), owner && `owner ${owner}`].filter(Boolean).join(", ") || "nothing"}` });
+  await audit({ actorId: user.id, action: "ai.details.apply", entityType: "Opportunity", entityId: id, summary: `Applied AI intake details: ${[...Object.keys(data).filter((k) => k !== "lockedFields" && k !== "locationNeedsReview"), owner && `owner ${owner}`].filter(Boolean).join(", ") || "nothing"}` });
   page(id);
   return { ok: true, message: "Applied. Locations are marked for review." };
 }

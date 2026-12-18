@@ -6,7 +6,7 @@ import { parseIdeasId } from "@/lib/ideas-id";
 import { bidNoBid, byLocation, intakeLag, intakeVolume, noBidReasonCounts, salesAckCounts } from "@/lib/metrics";
 import type { MetricOpp } from "@/lib/metrics";
 import { guessNoBidReasons, NO_BID_LABEL } from "@/lib/no-bid";
-import { classifyOutcome } from "@/lib/outcome-mail";
+import { classifyOutcome, dayWindows } from "@/lib/outcome-mail";
 import { fillTemplate, parseRecipients } from "@/lib/templates";
 
 const now = new Date("2026-12-18T12:00:00");
@@ -134,5 +134,19 @@ describe("leadership metrics and filters", () => {
     expect(ids({ flag: "cui" })).toEqual(["B"]);
     expect(ids({ from: "2026-12-01" })).toEqual(["A"]);
     expect(ids({ closed: "2025" })).toEqual(["B"]);
+  });
+});
+
+describe("outcome mailbox day windows", () => {
+  it("splits newer_than into one-day after/before queries", () => {
+    const w = dayWindows('newer_than:2d (award OR "no bid")', new Date("2026-12-18T15:00:00Z"));
+    expect(w).toEqual([
+      'after:2026/12/18 before:2026/12/19 (award OR "no bid")',
+      'after:2026/12/17 before:2026/12/18 (award OR "no bid")',
+      'after:2026/12/16 before:2026/12/17 (award OR "no bid")',
+    ]);
+  });
+  it("defaults to 14 days", () => {
+    expect(dayWindows("award", new Date("2026-01-01T00:00:00Z"))).toHaveLength(15);
   });
 });

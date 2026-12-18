@@ -17,6 +17,7 @@ import { isNoBidReason } from "@/lib/no-bid";
 import { notifyMembers } from "@/lib/notify";
 import { bumpCounter } from "@/lib/settings";
 import { queueBidFolders } from "@/lib/workflow-jobs";
+import { removeDriveCopies } from "@/lib/drive-sync";
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
 
@@ -99,10 +100,18 @@ export async function createOpportunity(_: ActionState, fd: FormData): Promise<A
       redirect(`/opportunities/${parent.id}?tab=amendments`);
     }
   }
+  // Parent not tracked yet: create it under its base number and record the amendment on it.
+  const { base, amendment } = parseIdeasId(d.ideasId);
+  const amendmentId = amendment ? d.ideasId : null;
+  if (amendmentId) {
+    d.ideasId = base;
+    if (await db.opportunity.findUnique({ where: { ideasId: base }, select: { id: true } })) return { error: `${base} is already in the dashboard.` };
+  }
   const created = await db.opportunity.create({
     data: { ...d, agencyId: await agencyId(agency), source: "MANUAL", triagedAt: new Date(), triagedById: user.id, stageChanges: { create: { toStage: "NEW", changedById: user.id } } },
   });
   await audit({ actorId: user.id, action: "opportunity.create", entityType: "Opportunity", entityId: created.id, summary: `Created ${d.ideasId}` });
+  if (amendmentId) await recordAmendment({ parentId: created.id, ideasId: amendmentId, userId: user.id, fields: {} });
   await queueIndex(created.id, user.id);
   redirect(`/opportunities/${created.id}`);
 }
@@ -128,13 +137,18 @@ export async function updateOpportunity(id: string, _: ActionState, fd: FormData
     where: { id },
     data: { ...plain, agencyId: await agencyId(agency), lockedFields: locked, ...(d.taskAccepted && !before.taskAccepted ? { taskAcceptedAt: new Date() } : {}) },
   });
-  if (d.containsCui && !before.containsCui) await db.embedding.deleteMany({ where: { opportunityId: id } });
+  let cuiNote = "";
+  if (d.containsCui && !before.containsCui) {
+    await db.embedding.deleteMany({ where: { opportunityId: id } });
+    const left = await removeDriveCopies({ opportunityId: id }, user.id);
+    if (left) cuiNote = ` ${left} Drive ${left === 1 ? "copy" : "copies"} could not be removed; delete ${left === 1 ? "it" : "them"} from the deal's Drive folder.`;
+  }
   // Encrypted fields are recorded as "changed" without their contents.
   const redacted = Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, ["description", "internalNotes", "bidStrategy", "competitors", "psmEmail", "incumbent"].includes(k) ? { from: "(redacted)", to: "(redacted)" } : v]));
   await audit({ actorId: user.id, action: "opportunity.update", entityType: "Opportunity", entityId: id, summary: `Edited ${Object.keys(changes).join(", ")}`, changes: redacted });
   await queueIndex(id, user.id);
   revalidatePath(`/opportunities/${id}`);
-  return { ok: true, message: "Saved" };
+  return { ok: true, message: `Saved.${cuiNote}` };
 }
 
 export async function moveStage(id: string, stage: Stage) {
