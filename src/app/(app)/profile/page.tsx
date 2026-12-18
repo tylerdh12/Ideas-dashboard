@@ -57,18 +57,18 @@ export default async function Profile() {
             <ul className="px-5 pb-5 text-sm">
               {tokens.map((t) => (
                 <li key={t.id} className="flex items-center justify-between border-t border-border py-2">
-                  <span><span className="font-medium">{t.name}</span> <code className="text-xs text-fg-muted">{t.prefix}…</code></span>
-                  <span className="flex items-center gap-3 text-xs text-fg-muted">
+                  <span><span className="font-medium">{t.name}</span> <code className="text-xs text-muted-foreground">{t.prefix}…</code></span>
+                  <span className="flex items-center gap-3 text-xs text-muted-foreground">
                     {t.lastUsedAt ? `used ${dateTime(t.lastUsedAt)}` : "never used"} · expires {date(t.expiresAt)}
                     <RevokeToken id={t.id} />
                   </span>
                 </li>
               ))}
-              {!tokens.length && <li className="text-fg-muted">No active tokens.</li>}
+              {!tokens.length && <li className="text-muted-foreground">No active tokens.</li>}
             </ul>
           </Card>
         )}
-        <p className="text-xs text-fg-muted">See what changed and who did it in the <Link className="underline" href="/admin/audit">audit log</Link> (admins).</p>
+        <p className="text-xs text-muted-foreground">See what changed and who did it in the <Link className="underline" href="/admin/audit">audit log</Link> (admins).</p>
       </div>
     </>
   );

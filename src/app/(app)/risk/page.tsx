@@ -32,17 +32,17 @@ export default async function Risk({ searchParams }: PageProps<"/risk">) {
           </Card>
           <Card className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-sm">
-              <thead><tr className="border-b border-border text-left text-fg-muted">
+              <thead><tr className="border-b border-border text-left text-muted-foreground">
                 <th className="px-4 py-2 font-medium">Deal</th><th className="px-4 py-2 font-medium">Stage</th><th className="px-4 py-2 font-medium">Risk</th>
                 <th className="px-4 py-2 font-medium">Why</th><th className="px-4 py-2 font-medium">Value</th><th className="px-4 py-2 font-medium">Due</th>
               </tr></thead>
               <tbody>
                 {open.slice(0, 200).map(({ r, risk }) => (
                   <tr key={r.id} className="border-b border-border last:border-0">
-                    <td className="px-4 py-2"><Link className="hover:underline" href={`/opportunities/${r.id}`}>{r.title}</Link><div className="text-xs text-fg-muted">{r.agencyName ?? "No agency"}</div></td>
+                    <td className="px-4 py-2"><Link className="hover:underline" href={`/opportunities/${r.id}`}>{r.title}</Link><div className="text-xs text-muted-foreground">{r.agencyName ?? "No agency"}</div></td>
                     <td className="px-4 py-2"><StageBadge stage={r.stage} /></td>
                     <td className="px-4 py-2"><span className={cn("rounded px-1.5 py-0.5 text-xs font-medium", risk.level === "High" ? "bg-red-500/15 text-red-700 dark:text-red-300" : risk.level === "Medium" ? "bg-amber-500/15 text-amber-700 dark:text-amber-300" : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300")}>{risk.level} · {risk.score}</span></td>
-                    <td className="px-4 py-2 text-fg-muted">{risk.reasons.map((x) => x.label).join(", ") || "None"}</td>
+                    <td className="px-4 py-2 text-muted-foreground">{risk.reasons.map((x) => x.label).join(", ") || "None"}</td>
                     <td className="px-4 py-2 tabular">{money(r.value, { compact: true })}</td>
                     <td className="px-4 py-2">{date(r.dueDate)}</td>
                   </tr>

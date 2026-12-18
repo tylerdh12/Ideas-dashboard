@@ -7,6 +7,9 @@ import { addTask, applyAiDetails, clearReReview, deleteTask, linkOpportunity, se
 import { draftHandoff } from "@/app/actions/integrations";
 import type { ActionState } from "@/app/actions/opportunity";
 import { Button, Field, inputCls } from "@/components/ui";
+import { Confirm } from "@/components/confirm";
+import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 
 function Msg({ s }: { s?: ActionState & { url?: string } }) {
   if (!s) return null;
@@ -47,12 +50,17 @@ export function SalesAckForm({ id, values, disabled }: { id: string; values: { s
 export function HandoffButtons({ id, connected }: { id: string; connected: boolean }) {
   const [pending, start] = useTransition();
   const [s, setS] = useState<ActionState & { url?: string }>();
-  if (!connected) return <p className="text-xs text-fg-muted">Connect Google Workspace in your profile to draft hand-off emails from here.</p>;
+  const notify = (r: ActionState & { url?: string }) => {
+    setS(r);
+    if (r?.error) toast.error(r.error);
+    else if (r?.message) toast.success(r.message, r.url ? { action: { label: "Open in Gmail", onClick: () => window.open(r.url, "_blank", "noopener,noreferrer") } } : undefined);
+  };
+  if (!connected) return <p className="text-xs text-muted-foreground">Connect Google Workspace in your profile to draft hand-off emails from here.</p>;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <Button disabled={pending} onClick={() => start(async () => setS(await draftHandoff(id, "sales")))}><Mail size={14} /> Draft email to Sales</Button>
-      <Button disabled={pending} onClick={() => start(async () => setS(await draftHandoff(id, "contracts")))}><Mail size={14} /> Draft email to Contracts</Button>
-      <span className="text-xs text-fg-muted">Drafts land in your Gmail for you to check and send.</span>
+      <Button disabled={pending} onClick={() => start(async () => notify(await draftHandoff(id, "sales")))}><Mail size={14} /> Draft email to Sales</Button>
+      <Button disabled={pending} onClick={() => start(async () => notify(await draftHandoff(id, "contracts")))}><Mail size={14} /> Draft email to Contracts</Button>
+      <span className="text-xs text-muted-foreground">Drafts land in your Gmail for you to check and send.</span>
       <Msg s={s} />
     </div>
   );
@@ -82,19 +90,21 @@ export function TaskRow({ task, editable, deal }: { task: { id: string; title: s
   return (
     <li className="flex items-center gap-3 border-t border-border px-5 py-2.5">
       <button type="button" disabled={!editable || pending} onClick={() => start(() => setTaskDone(task.id, !done))}
-        aria-label={done ? `Reopen ${task.title}` : `Mark ${task.title} done`} className="text-fg-muted hover:text-fg disabled:opacity-50">
+        aria-label={done ? `Reopen ${task.title}` : `Mark ${task.title} done`} className="text-muted-foreground hover:text-foreground disabled:opacity-50">
         {done ? <CheckCircle2 size={18} className="text-green-600" /> : <Circle size={18} />}
       </button>
       <span className="min-w-0 flex-1">
-        <span className={done ? "text-fg-muted line-through" : ""}>{task.title}</span>
-        {deal && <Link href={`/opportunities/${deal.id}?tab=tasks`} className="block truncate text-xs text-fg-muted hover:underline">{deal.label}</Link>}
+        <span className={done ? "text-muted-foreground line-through" : ""}>{task.title}</span>
+        {deal && <Link href={`/opportunities/${deal.id}?tab=tasks`} className="block truncate text-xs text-muted-foreground hover:underline">{deal.label}</Link>}
       </span>
-      <span className="text-xs text-fg-muted">{task.owner ?? "Unassigned"}</span>
-      <span className={`w-24 text-right text-xs tabular ${task.late && !done ? "font-medium text-red-600" : "text-fg-muted"}`}>{task.dueDate ?? "No date"}</span>
+      <span className="text-xs text-muted-foreground">{task.owner ?? "Unassigned"}</span>
+      <span className={`w-24 text-right text-xs tabular ${task.late && !done ? "font-medium text-red-600" : "text-muted-foreground"}`}>{task.dueDate ?? "No date"}</span>
       {editable && (
-        <button type="button" disabled={pending} onClick={() => { if (confirm("Delete this task?")) start(() => deleteTask(task.id)); }} aria-label={`Delete ${task.title}`} className="text-fg-muted hover:text-red-600">
-          <Trash2 size={14} />
-        </button>
+        <Confirm title="Delete this task?" description={task.title} onConfirm={() => start(() => deleteTask(task.id))}>
+          <button type="button" disabled={pending} aria-label={`Delete ${task.title}`} className="rounded text-muted-foreground hover:text-red-600 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none">
+            <Trash2 size={14} />
+          </button>
+        </Confirm>
       )}
     </li>
   );
@@ -123,7 +133,7 @@ export function LinkRow({ link, editable }: { link: { id: string; otherId: strin
       <span className="rounded border border-border px-1.5 text-xs">{link.kind === "PAIRED" ? "Paired" : "Related"}</span>
       <Link href={`/opportunities/${link.otherId}`} className="flex-1 hover:underline"><span className="font-mono text-xs">{link.ideasId}</span> {link.title}</Link>
       {link.mustWinTogether && <span className="text-xs font-medium text-amber-700 dark:text-amber-400">Must win together</span>}
-      {editable && <button type="button" disabled={pending} onClick={() => start(() => unlinkOpportunity(link.id))} aria-label="Remove link" className="text-fg-muted hover:text-red-600"><Unlink size={14} /></button>}
+      {editable && <button type="button" disabled={pending} onClick={() => start(() => unlinkOpportunity(link.id))} aria-label="Remove link" className="text-muted-foreground hover:text-red-600"><Unlink size={14} /></button>}
     </li>
   );
 }
@@ -159,26 +169,26 @@ export function AiDetailsResult({ id, r }: { id: string; r: Details }) {
   return (
     <div className="space-y-3 text-sm">
       <dl className="grid gap-2 sm:grid-cols-[160px_1fr]">
-        <dt className="text-fg-muted">User agency</dt>
-        <dd><label className="inline-flex items-center gap-2"><input type="checkbox" checked={useAgency} disabled={!r.userAgency} onChange={(e) => setUseAgency(e.target.checked)} />{r.userAgency ?? "Unclear"}</label><span className="block text-xs text-fg-muted">{r.userAgencyReason}</span></dd>
-        <dt className="text-fg-muted">Locations</dt>
+        <dt className="text-muted-foreground">User agency</dt>
+        <dd><label className="inline-flex items-center gap-2"><input type="checkbox" checked={useAgency} disabled={!r.userAgency} onChange={(e) => setUseAgency(e.target.checked)} />{r.userAgency ?? "Unclear"}</label><span className="block text-xs text-muted-foreground">{r.userAgencyReason}</span></dd>
+        <dt className="text-muted-foreground">Locations</dt>
         <dd>
           {r.locations.length ? (
-            <select className={`${inputCls} w-auto`} value={loc} onChange={(e) => setLoc(Number(e.target.value))}>
+            <select className={cn(inputCls, "w-auto")} value={loc} onChange={(e) => setLoc(Number(e.target.value))}>
               {r.locations.map((x, i) => <option key={i} value={i}>{[x.base, x.city, x.state].filter(Boolean).join(", ") || "Unnamed"}{x.clear ? "" : " (unclear)"}</option>)}
             </select>
           ) : "None found"}
         </dd>
-        <dt className="text-fg-muted">Suggested owner</dt>
-        <dd><label className="inline-flex items-center gap-2"><input type="checkbox" checked={useOwner} disabled={!r.suggestedOwner} onChange={(e) => setUseOwner(e.target.checked)} />{r.suggestedOwner ?? "No suggestion"}</label><span className="block text-xs text-fg-muted">{r.ownerReason}</span></dd>
-        <dt className="text-fg-muted">Flags</dt>
+        <dt className="text-muted-foreground">Suggested owner</dt>
+        <dd><label className="inline-flex items-center gap-2"><input type="checkbox" checked={useOwner} disabled={!r.suggestedOwner} onChange={(e) => setUseOwner(e.target.checked)} />{r.suggestedOwner ?? "No suggestion"}</label><span className="block text-xs text-muted-foreground">{r.ownerReason}</span></dd>
+        <dt className="text-muted-foreground">Flags</dt>
         <dd>LPTA: {r.lpta == null ? "not stated" : r.lpta ? "yes" : "no"} · E-invoicing: {r.eInvoicing == null ? "not stated" : r.eInvoicing ? "yes" : "no"} · Set-aside: {r.setAside ?? "not stated"}</dd>
       </dl>
       <div className="flex items-center gap-3">
         <Button variant="primary" disabled={pending} onClick={() => start(async () => setS(await applyAiDetails(id, {
           userAgency: useAgency ? r.userAgency : null, location: l ?? null, ownerName: useOwner ? r.suggestedOwner : null, lpta: r.lpta, eInvoicing: r.eInvoicing, setAside: r.setAside,
         })))}>Apply to deal</Button>
-        <span className="text-xs text-fg-muted">Check it first: AI can be wrong. Locations are saved marked “needs review”.</span>
+        <span className="text-xs text-muted-foreground">Check it first: AI can be wrong. Locations are saved marked “needs review”.</span>
         <Msg s={s} />
       </div>
     </div>

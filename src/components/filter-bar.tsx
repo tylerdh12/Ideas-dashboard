@@ -4,7 +4,8 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Download, Search, SlidersHorizontal, X } from "lucide-react";
 import { STAGE_GROUPS, STAGE_META, STAGES } from "@/lib/stages";
-import { inputCls } from "./ui";
+import { buttonVariants, inputCls } from "./ui";
+import { cn } from "@/lib/utils";
 
 export function FilterBar({
   members,
@@ -44,14 +45,14 @@ export function FilterBar({
   const [showMore, setShowMore] = useState(moreCount > 0);
   const active = ["q", "owner", "stage", "agency", "due", ...MORE].some((k) => sp.get(k));
   const year = new Date().getFullYear();
-  const sel = "h-8 rounded-md border border-border bg-panel px-2 text-sm";
+  const sel = cn(inputCls, "w-auto");
   const exportHref = `/api/export${sp.toString() ? `?${sp}` : ""}`;
 
   return (
     <div className="mb-5 flex flex-wrap items-center gap-2">
       <div className="relative w-full max-w-xs">
-        <Search size={14} className="pointer-events-none absolute top-2.5 left-2.5 text-fg-muted" />
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, ID, TSR, owner…" className={`${inputCls} pl-8`} />
+        <Search size={14} className="pointer-events-none absolute top-2.5 left-2.5 text-muted-foreground" />
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search title, ID, TSR, owner…" className={cn(inputCls, "pl-8")} />
       </div>
       <select aria-label="Owner" className={sel} value={sp.get("owner") ?? ""} onChange={(e) => set("owner", e.target.value)}>
         <option value="">All owners</option>
@@ -78,23 +79,23 @@ export function FilterBar({
         <option value="30">Next 30 days</option>
         <option value="none">No due date</option>
       </select>
-      <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-fg-muted hover:bg-muted">
+      <button type="button" onClick={() => setShowMore((v) => !v)} aria-expanded={showMore} className={buttonVariants({ variant: "ghost" })}>
         <SlidersHorizontal size={14} /> More filters{moreCount ? ` (${moreCount})` : ""}
       </button>
       {active && (
-        <button onClick={() => { setQ(""); router.replace(path); }} className="inline-flex h-8 items-center gap-1 rounded-md px-2 text-fg-muted hover:bg-muted">
+        <button onClick={() => { setQ(""); router.replace(path); }} className={buttonVariants({ variant: "ghost" })}>
           <X size={14} /> Clear
         </button>
       )}
       <div className="flex-1" />
-      <span className="text-xs text-fg-muted tabular">{count === total ? `${total} opportunities` : `${count} of ${total} opportunities`}</span>
+      <span className="text-xs text-muted-foreground tabular">{count === total ? `${total} opportunities` : `${count} of ${total} opportunities`}</span>
       {exportable && (
-        <a href={exportHref} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border bg-panel px-3 font-medium hover:bg-muted">
+        <a href={exportHref} className={buttonVariants({ variant: "outline" })}>
           <Download size={14} /> Export CSV
         </a>
       )}
       {showMore && (
-        <div className="flex w-full flex-wrap items-center gap-2 rounded-md border border-border bg-panel p-2">
+        <div className="flex w-full flex-wrap items-center gap-2 rounded-md border border-border bg-card p-2">
           {accounts.length > 0 && (
             <select aria-label="Account" className={sel} value={sp.get("account") ?? ""} onChange={(e) => set("account", e.target.value)}>
               <option value="">All accounts</option>
@@ -122,10 +123,10 @@ export function FilterBar({
             <option value="einv">E-invoicing</option>
             <option value="cui">Marked CUI</option>
           </select>
-          <label className="flex items-center gap-1 text-xs text-fg-muted">Added from
+          <label className="flex items-center gap-1 text-xs text-muted-foreground">Added from
             <input type="date" className={sel} value={sp.get("from") ?? ""} onChange={(e) => set("from", e.target.value)} />
           </label>
-          <label className="flex items-center gap-1 text-xs text-fg-muted">to
+          <label className="flex items-center gap-1 text-xs text-muted-foreground">to
             <input type="date" className={sel} value={sp.get("to") ?? ""} onChange={(e) => set("to", e.target.value)} />
           </label>
           <select aria-label="Closed in year" className={sel} value={sp.get("closed") ?? ""} onChange={(e) => set("closed", e.target.value)}>

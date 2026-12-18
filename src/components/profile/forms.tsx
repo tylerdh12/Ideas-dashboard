@@ -6,10 +6,12 @@ import type { ActionState } from "@/app/actions/opportunity";
 import { createAccessToken, removeAiSettings, revokeAccessToken, saveAiSettings, testAiSettings } from "@/app/actions/profile";
 import { linkTeamMember, removeWorkspacesToken, saveWorkspacesToken, setDigest, setNewNoticeEmail } from "@/app/actions/integrations";
 import { Button, Field, inputCls } from "@/components/ui";
+import { Confirm } from "@/components/confirm";
+import { cn } from "@/lib/utils";
 
 function Msg({ s }: { s?: ActionState }) {
   if (!s) return null;
-  return <span className={s.error ? "text-sm text-red-600" : "text-sm text-green-600"}>{s.error ?? s.message}</span>;
+  return <span role={s.error ? "alert" : "status"} className={s.error ? "text-sm text-red-600" : "text-sm text-green-600"}>{s.error ?? s.message}</span>;
 }
 
 type Provider = "WORKSPACES_LLM" | "OPENAI_COMPATIBLE" | "ANTHROPIC";
@@ -28,13 +30,13 @@ export function AiSettingsForm({ current, policy }: { current: AiCurrent; policy
       {ws && (
         <details className="rounded-md border border-border bg-muted/40 p-3 text-sm" open={!current}>
           <summary className="cursor-pointer font-medium">How to get your keys (2 minutes)</summary>
-          <ol className="mt-2 list-decimal space-y-1 pl-5 text-fg-muted">
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-muted-foreground">
             <li>Open N&amp;T Workspaces and go to <b>LLM Keys</b>.</li>
             <li>Under <b>Text Generation Key</b>, keep the gateway on <b>N&amp;T Workspaces (internal)</b>, pick an approved Gemini model (prefer one ending in <b>_standard-us</b> for federal data, such as gemini-3.5-flash_standard-us), and press <b>Provision Key</b>.</li>
             <li>Copy the key right away (it is shown only once) and paste it below. Choose the same model here.</li>
             <li>Under <b>Text Embedding Key</b>, pick <b>text-embedding-005</b>, press <b>Provision Key</b>, and paste that key below too. It powers “Search by meaning” and “similar past deals”.</li>
           </ol>
-          <p className="mt-2 text-xs text-fg-muted">Only Gemini models may be used with federal data. Claude, Gemma and other models are refused here.</p>
+          <p className="mt-2 text-xs text-muted-foreground">Only Gemini models may be used with federal data. Claude, Gemma and other models are refused here.</p>
         </details>
       )}
       <div className="grid gap-3 md:grid-cols-2">
@@ -84,9 +86,9 @@ export function AiSettingsForm({ current, policy }: { current: AiCurrent; policy
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="primary" disabled={pending}>{pending ? "Saving…" : "Save"}</Button>
         {current && <Button type="button" disabled={testing} onClick={() => startTest(async () => setTest(await testAiSettings()))}>{testing ? "Testing…" : "Test connection"}</Button>}
-        {current && <Button type="button" onClick={() => { if (confirm("Remove your AI settings and keys?")) void removeAiSettings(); }}>Remove</Button>}
+        {current && <Confirm title="Remove your AI settings and keys?" description="AI features stop working for you until you add a key again." confirmLabel="Remove" onConfirm={() => void removeAiSettings()}><Button type="button">Remove</Button></Confirm>}
         <Msg s={state} /> <Msg s={test} />
-        {current?.verifiedAt && !test && <span className="text-xs text-fg-muted">Last worked {current.verifiedAt}</span>}
+        {current?.verifiedAt && !test && <span className="text-xs text-muted-foreground">Last worked {current.verifiedAt}</span>}
       </div>
     </form>
   );
@@ -95,12 +97,12 @@ export function AiSettingsForm({ current, policy }: { current: AiCurrent; policy
 export function WorkspacesForm({ connected, last4, available }: { connected: boolean; last4: string | null; available: boolean }) {
   const [state, action, pending] = useActionState(saveWorkspacesToken, undefined);
   const [busy, start] = useTransition();
-  if (!available) return <p className="px-5 pb-5 text-sm text-fg-muted">Google Workspace isn’t set up on this server yet. An admin sets WORKSPACES_ACTIONS_URL.</p>;
+  if (!available) return <p className="px-5 pb-5 text-sm text-muted-foreground">Google Workspace isn’t set up on this server yet. An admin sets WORKSPACES_ACTIONS_URL.</p>;
   return (
     <div className="space-y-3 px-5 pb-5">
       {connected ? (
         <div className="flex items-center gap-3 text-sm">
-          <span className="text-green-600">Connected</span><span className="text-fg-muted">token ends in {last4}</span>
+          <span className="text-green-600">Connected</span><span className="text-muted-foreground">token ends in {last4}</span>
           <Button type="button" disabled={busy} onClick={() => start(() => removeWorkspacesToken())}>Disconnect</Button>
         </div>
       ) : null}
@@ -120,7 +122,7 @@ export function DigestToggle({ on, canSend }: { on: boolean; canSend: boolean })
   return (
     <label className="flex items-center gap-2 px-5 pb-5 text-sm">
       <input type="checkbox" defaultChecked={on} disabled={busy || !canSend} onChange={(e) => start(() => setDigest(e.target.checked))} />
-      Email me a daily digest of alerts on my deals {canSend ? "" : <span className="text-fg-muted">(connect Google Workspace and link yourself to a team member first)</span>}
+      Email me a daily digest of alerts on my deals {canSend ? "" : <span className="text-muted-foreground">(connect Google Workspace and link yourself to a team member first)</span>}
     </label>
   );
 }
@@ -130,7 +132,7 @@ export function NewNoticeToggle({ on, canSend }: { on: boolean; canSend: boolean
   return (
     <label className="flex items-center gap-2 px-5 pb-5 text-sm">
       <input type="checkbox" defaultChecked={on} disabled={busy || !canSend} onChange={(e) => start(() => setNewNoticeEmail(e.target.checked))} />
-      Email me when a new IDEAS notice comes in {canSend ? "" : <span className="text-fg-muted">(connect Google Workspace first)</span>}
+      Email me when a new IDEAS notice comes in {canSend ? "" : <span className="text-muted-foreground">(connect Google Workspace first)</span>}
     </label>
   );
 }
@@ -140,7 +142,7 @@ export function TeamLink({ members, current }: { members: { id: string; name: st
   return (
     <div className="px-5 pb-5">
       <Field label="I am this team member" hint="Used for “Only my deals” and your digest.">
-        <select className={`${inputCls} max-w-sm`} defaultValue={current ?? ""} disabled={busy} onChange={(e) => start(() => linkTeamMember(e.target.value || null))}>
+        <select className={cn(inputCls, "max-w-sm")} defaultValue={current ?? ""} disabled={busy} onChange={(e) => start(() => linkTeamMember(e.target.value || null))}>
           <option value="">Not linked</option>
           {members.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
         </select>
@@ -164,7 +166,7 @@ export function TokenCreator() {
       {state?.token && (
         <div className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
           Copy this now. It won’t be shown again.
-          <div className="mt-2 flex items-center gap-2"><code className="break-all rounded bg-panel px-2 py-1 text-xs">{state.token}</code>
+          <div className="mt-2 flex items-center gap-2"><code className="break-all rounded bg-card px-2 py-1 text-xs">{state.token}</code>
             <Button type="button" onClick={() => navigator.clipboard.writeText(state.token!)}><Copy size={14} /></Button></div>
         </div>
       )}

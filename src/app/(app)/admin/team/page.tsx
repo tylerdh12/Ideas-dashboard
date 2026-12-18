@@ -39,7 +39,7 @@ export default async function Team() {
             {members.map((m) => (
               <li key={m.id} className="flex flex-wrap items-end justify-between gap-3 border-t border-border py-3">
                 <MemberForm member={{ id: m.id, name: m.name, email: m.email, capacity: m.capacity }} />
-                <div className="flex items-center gap-3 text-xs text-fg-muted">{m._count.assignments} deals{!m.active && " · inactive"}<MemberActive id={m.id} active={m.active} /></div>
+                <div className="flex items-center gap-3 text-xs text-muted-foreground">{m._count.assignments} deals{!m.active && " · inactive"}<MemberActive id={m.id} active={m.active} /></div>
               </li>
             ))}
           </ul>

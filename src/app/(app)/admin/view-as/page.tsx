@@ -19,7 +19,7 @@ export default async function ViewAs() {
         <ul className="px-5 pb-4 text-sm">
           {users.map((u) => (
             <li key={u.id} className="flex items-center justify-between border-t border-border py-2">
-              <span><span className="font-medium">{u.name ?? u.email}</span> <span className="text-fg-muted">· {ROLE_LABEL[u.role]}{!u.active && " · suspended"}</span></span>
+              <span><span className="font-medium">{u.name ?? u.email}</span> <span className="text-muted-foreground">· {ROLE_LABEL[u.role]}{!u.active && " · suspended"}</span></span>
               <ViewAsButton id={u.id} />
             </li>
           ))}

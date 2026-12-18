@@ -38,7 +38,7 @@ export default async function Alerts({ searchParams }: PageProps<"/alerts">) {
             if (!list.length) return null;
             return (
               <Card key={g.key}>
-                <div className="px-5 pt-4 pb-2 font-semibold">{g.title} <span className="text-fg-muted">({list.length})</span></div>
+                <div className="px-5 pt-4 pb-2 font-semibold">{g.title} <span className="text-muted-foreground">({list.length})</span></div>
                 <ul className="px-3 pb-3">
                   {list.map((a) => (
                     <li key={a.key}>

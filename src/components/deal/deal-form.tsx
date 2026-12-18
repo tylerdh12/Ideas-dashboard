@@ -6,6 +6,7 @@ import type { ActionState } from "@/app/actions/opportunity";
 import { checkDuplicate } from "@/app/actions/opportunity";
 import { Button, Field, inputCls } from "@/components/ui";
 import { SOLICITATION_PHASES } from "@/lib/stages";
+import { cn } from "@/lib/utils";
 
 export type DealFormValues = Partial<Record<
   "ideasId" | "title" | "tsrNumber" | "description" | "agency" | "contractingOffice" | "estimatedValue" | "dueDate" | "closeDate" |
@@ -18,7 +19,7 @@ export type DealFormValues = Partial<Record<
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <fieldset className="grid gap-4 md:grid-cols-3">
-      <legend className="mb-2 text-xs font-semibold tracking-wide text-fg-muted uppercase">{title}</legend>
+      <legend className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</legend>
       {children}
     </fieldset>
   );
@@ -27,8 +28,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 function Check({ name, label, hint, defaultChecked, disabled }: { name: string; label: string; hint?: string; defaultChecked?: boolean; disabled?: boolean }) {
   return (
     <label className="flex items-start gap-2 pt-6 text-sm">
-      <input type="checkbox" name={name} defaultChecked={defaultChecked} disabled={disabled} className="mt-0.5 size-4 accent-[var(--color-accent)]" />
-      <span>{label}{hint && <span className="block text-xs text-fg-muted">{hint}</span>}</span>
+      <input type="checkbox" name={name} defaultChecked={defaultChecked} disabled={disabled} className="mt-0.5 size-4 accent-primary" />
+      <span>{label}{hint && <span className="block text-xs text-muted-foreground">{hint}</span>}</span>
     </label>
   );
 }
@@ -127,10 +128,10 @@ export function DealForm({ action, values = {}, agencies, submitLabel, readOnly,
         </Section>
 
         <Section title="Notes">
-          <Field label="Description / scope" className="md:col-span-3"><textarea {...f("description")} rows={4} className={`${inputCls} h-auto py-2`} /></Field>
-          <Field label="Competitors" className="md:col-span-3"><textarea {...f("competitors")} rows={2} className={`${inputCls} h-auto py-2`} /></Field>
-          <Field label="Bid strategy" className="md:col-span-3"><textarea {...f("bidStrategy")} rows={3} className={`${inputCls} h-auto py-2`} /></Field>
-          <Field label="Internal notes" className="md:col-span-3"><textarea {...f("internalNotes")} rows={3} className={`${inputCls} h-auto py-2`} /></Field>
+          <Field label="Description / scope" className="md:col-span-3"><textarea {...f("description")} rows={4} className={cn(inputCls, "h-auto py-2")} /></Field>
+          <Field label="Competitors" className="md:col-span-3"><textarea {...f("competitors")} rows={2} className={cn(inputCls, "h-auto py-2")} /></Field>
+          <Field label="Bid strategy" className="md:col-span-3"><textarea {...f("bidStrategy")} rows={3} className={cn(inputCls, "h-auto py-2")} /></Field>
+          <Field label="Internal notes" className="md:col-span-3"><textarea {...f("internalNotes")} rows={3} className={cn(inputCls, "h-auto py-2")} /></Field>
           <div className="md:col-span-3">
             <Check name="containsCui" label="Contains CUI" hint="Turns off AI features, search indexing and Drive copies for this deal. Never paste CUI into Gemini." defaultChecked={values.containsCui} disabled={readOnly} />
           </div>

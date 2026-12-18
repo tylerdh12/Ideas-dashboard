@@ -34,9 +34,9 @@ export default async function OutcomeInbox() {
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge>{RESULT[s.result] ?? s.result}</Badge>
                   <span className="font-medium">{s.subject}</span>
-                  <span className="text-xs text-fg-muted">{date(s.receivedAt ?? s.createdAt)}</span>
+                  <span className="text-xs text-muted-foreground">{date(s.receivedAt ?? s.createdAt)}</span>
                 </div>
-                <div className="text-sm text-fg-muted">
+                <div className="text-sm text-muted-foreground">
                   {s.opportunity ? <>Matches <Link className="underline" href={`/opportunities/${s.opportunity.id}`}>{s.opportunity.ideasId}: {s.opportunity.title}</Link></> : <>No deal matched{s.ideasId ? ` IDEAS ID ${s.ideasId}` : ""}.</>}
                   {s.awardedTo && <> · Awarded to {s.awardedTo}</>}
                 </div>
@@ -52,7 +52,7 @@ export default async function OutcomeInbox() {
           <ul className="divide-y divide-border text-sm">
             {recent.map((s) => (
               <li key={s.id} className="flex gap-3 px-5 py-2">
-                <span className="w-20 text-fg-muted">{s.status === "APPLIED" ? "Applied" : "Dismissed"}</span>
+                <span className="w-20 text-muted-foreground">{s.status === "APPLIED" ? "Applied" : "Dismissed"}</span>
                 <span className="flex-1 truncate">{s.subject}</span>
                 {s.opportunity && <Link className="underline" href={`/opportunities/${s.opportunity.id}`}>{s.opportunity.ideasId}</Link>}
               </li>

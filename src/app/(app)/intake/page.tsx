@@ -62,7 +62,7 @@ export default async function Intake() {
                 <tr key={q.id} className="border-b border-border align-top last:border-0">
                   <td className="px-5 py-3">
                     <Link href={`/opportunities/${q.id}`} className="font-medium hover:underline">{q.title}</Link>
-                    <div className="mt-0.5 text-xs text-fg-muted">
+                    <div className="mt-0.5 text-xs text-muted-foreground">
                       <span className="font-mono">{q.ideasId}</span> · {q.agency?.name ?? "No agency"} · {money(toNum(q.estimatedValue))} · due {date(q.dueDate)} · via {q.source.toLowerCase()}
                       {q.documents.length > 0 && ` · ${q.documents.length} document${q.documents.length > 1 ? "s" : ""}`}
                     </div>

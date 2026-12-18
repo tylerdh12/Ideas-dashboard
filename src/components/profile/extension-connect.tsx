@@ -40,7 +40,7 @@ export function ExtensionConnect({ extId }: { extId: string | null }) {
       {state === "done" ? (
         <div className="flex items-start gap-3">
           <CheckCircle2 className="text-green-600" />
-          <div><div className="font-medium">Connected</div><p className="mt-1 text-fg-muted">You can close this tab. On any IDEAS notice, click the extension icon and press <b>Save this deal</b>.</p></div>
+          <div><div className="font-medium">Connected</div><p className="mt-1 text-muted-foreground">You can close this tab. On any IDEAS notice, click the extension icon and press <b>Save this deal</b>.</p></div>
         </div>
       ) : (
         <>

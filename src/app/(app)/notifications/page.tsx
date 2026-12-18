@@ -22,9 +22,9 @@ export default async function Notifications() {
             {items.map((n) => {
               const body = (
                 <>
-                  <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.readAt ? "bg-transparent" : "bg-accent")} aria-hidden />
+                  <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", n.readAt ? "bg-transparent" : "bg-primary")} aria-hidden />
                   <span className={cn("flex-1", !n.readAt && "font-medium")}>{n.text}{!n.readAt && <span className="sr-only"> (unread)</span>}</span>
-                  <span className="shrink-0 text-xs text-fg-muted">{dateTime(n.createdAt)}</span>
+                  <span className="shrink-0 text-xs text-muted-foreground">{dateTime(n.createdAt)}</span>
                 </>
               );
               return (

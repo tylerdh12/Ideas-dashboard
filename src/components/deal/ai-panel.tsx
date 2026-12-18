@@ -54,7 +54,7 @@ export function AiPanel({ id, title, cachedBrief, workspaces }: { id: string; ti
         {btn("outline", "Capture outline", <FileText size={14} />)}
         {btn("details", "Agency, location & owner", <ListChecks size={14} />)}
       </div>
-      <p className="text-xs text-fg-muted">Runs on your own model and key (Profile → AI). AI output is a starting point; check it before you rely on it. Never paste CUI into AI tools; mark the deal or document as CUI instead.</p>
+      <p className="text-xs text-muted-foreground">Runs on your own model and key (Profile → AI). AI output is a starting point; check it before you rely on it. Never paste CUI into AI tools; mark the deal or document as CUI instead.</p>
       {error && <p className="text-red-600">{error}</p>}
 
       {details && (
@@ -68,9 +68,9 @@ export function AiPanel({ id, title, cachedBrief, workspaces }: { id: string; ti
           <h3 className="font-semibold">Brief</h3>
           <p>{brief.summary}</p>
           <div className="flex flex-wrap gap-2"><Badge>{brief.serviceType}</Badge>{brief.bandwidth && <Badge>{brief.bandwidth}</Badge>}</div>
-          {brief.sites.length > 0 && <div><div className="text-xs font-medium text-fg-muted">Sites</div><List items={brief.sites} /></div>}
-          {brief.keyDates.length > 0 && <div><div className="text-xs font-medium text-fg-muted">Key dates</div><List items={brief.keyDates} /></div>}
-          {brief.openQuestions.length > 0 && <div><div className="text-xs font-medium text-fg-muted">Open questions</div><List items={brief.openQuestions} /></div>}
+          {brief.sites.length > 0 && <div><div className="text-xs font-medium text-muted-foreground">Sites</div><List items={brief.sites} /></div>}
+          {brief.keyDates.length > 0 && <div><div className="text-xs font-medium text-muted-foreground">Key dates</div><List items={brief.keyDates} /></div>}
+          {brief.openQuestions.length > 0 && <div><div className="text-xs font-medium text-muted-foreground">Open questions</div><List items={brief.openQuestions} /></div>}
         </section>
       )}
       {bid && (
@@ -83,8 +83,8 @@ export function AiPanel({ id, title, cachedBrief, workspaces }: { id: string; ti
             {Object.entries(bid.scores).map(([k, v]) => <Badge key={k}>{k} {v}/5</Badge>)}
           </div>
           <p>{bid.rationale}</p>
-          <p className="text-fg-muted"><span className="font-medium">Past similar deals:</span> {bid.similarOutcomes}</p>
-          <p className="text-xs text-fg-muted">Suggested scores aren’t saved. Enter the ones you agree with in the scorecard.</p>
+          <p className="text-muted-foreground"><span className="font-medium">Past similar deals:</span> {bid.similarOutcomes}</p>
+          <p className="text-xs text-muted-foreground">Suggested scores aren’t saved. Enter the ones you agree with in the scorecard.</p>
         </section>
       )}
       {risks && (
@@ -93,7 +93,7 @@ export function AiPanel({ id, title, cachedBrief, workspaces }: { id: string; ti
           <table className="w-full text-sm"><tbody>
             {risks.risks.map((r, i) => (
               <tr key={i} className="border-b border-border align-top last:border-0">
-                <td className="py-1.5 pr-3"><Badge>{r.severity}</Badge></td><td className="py-1.5 pr-3">{r.risk}</td><td className="py-1.5 text-fg-muted">{r.mitigation}</td>
+                <td className="py-1.5 pr-3"><Badge>{r.severity}</Badge></td><td className="py-1.5 pr-3">{r.risk}</td><td className="py-1.5 text-muted-foreground">{r.mitigation}</td>
               </tr>
             ))}
           </tbody></table>

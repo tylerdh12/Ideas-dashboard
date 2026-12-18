@@ -13,9 +13,9 @@ export function StageBar({ counts, hrefFor }: { counts: Record<Stage, { count: n
       </div>
       <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5">
         {STAGES.map((s) => (
-          <Link key={s} href={hrefFor(s)} className="flex items-center gap-1.5 text-xs text-fg-muted hover:text-fg">
+          <Link key={s} href={hrefFor(s)} className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground">
             <span className="size-2 rounded-full" style={{ background: STAGE_META[s].color }} />
-            {STAGE_META[s].label} <span className="font-semibold text-fg tabular">{counts[s].count}</span>
+            {STAGE_META[s].label} <span className="font-semibold text-foreground tabular">{counts[s].count}</span>
           </Link>
         ))}
       </div>

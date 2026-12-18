@@ -4,17 +4,18 @@ import { useActionState, useState, useTransition } from "react";
 import { saveEmailTemplate, updateAlertRules, decideOutcomeSuggestion, setSuggestionResult } from "@/app/actions/admin-settings";
 import type { ActionState } from "@/app/actions/opportunity";
 import { Button, Field, inputCls } from "@/components/ui";
+import { cn } from "@/lib/utils";
 
 function Msg({ s }: { s?: ActionState }) {
   if (!s) return null;
-  return <span role="status" className={s.error ? "text-sm text-red-600" : "text-sm text-green-600"}>{s.error ?? s.message}</span>;
+  return <span role={s.error ? "alert" : "status"} className={s.error ? "text-sm text-red-600" : "text-sm text-green-600"}>{s.error ?? s.message}</span>;
 }
 
 type Rules = { stageIdleDays: Record<string, number>; ackReminderDays: number; undecidedPastDueDays: number; submittedFollowUpDays: number; internalDateWarnDays: number };
 
 export function AlertRulesForm({ rules, stages }: { rules: Rules; stages: { key: string; label: string }[] }) {
   const [state, action, pending] = useActionState(updateAlertRules, undefined);
-  const num = (name: string, v: number, max = 365) => <input name={name} type="number" min={1} max={max} defaultValue={v} required className={`${inputCls} w-24`} />;
+  const num = (name: string, v: number, max = 365) => <input name={name} type="number" min={1} max={max} defaultValue={v} required className={cn(inputCls, "w-24")} />;
   return (
     <form action={action} className="space-y-4 px-5 pb-5">
       <fieldset>
@@ -46,7 +47,7 @@ export function TemplateForm({ t, vars }: { t: { key: string; name: string; to: 
       </div>
       <Field label="Subject"><input name="subject" defaultValue={t.subject} className={inputCls} required maxLength={300} /></Field>
       <Field label="Body" hint={`Placeholders: ${vars.map((v) => `{{${v}}}`).join(" ")}`}>
-        <textarea name="body" defaultValue={t.body} rows={12} className={`${inputCls} h-auto font-mono text-xs`} required maxLength={10_000} />
+        <textarea name="body" defaultValue={t.body} rows={12} className={cn(inputCls, "h-auto font-mono text-xs")} required maxLength={10_000} />
       </Field>
       <div className="flex items-center gap-3"><Button variant="primary" disabled={pending}>Save template</Button><Msg s={state} /></div>
     </form>
@@ -62,13 +63,13 @@ export function OutcomeDecision({ id, result, dealId, candidates }: { id: string
     <div className="flex flex-wrap items-center gap-2">
       {result === "AWARD_UNKNOWN" && (
         <>
-          <span className="text-xs text-fg-muted">Award notice. Did we win?</span>
+          <span className="text-xs text-muted-foreground">Award notice. Did we win?</span>
           <Button disabled={pending} onClick={() => run(() => setSuggestionResult(id, "WON"))}>Won</Button>
           <Button disabled={pending} onClick={() => run(() => setSuggestionResult(id, "LOST"))}>Lost</Button>
         </>
       )}
       {!dealId && (
-        <select aria-label="Deal this notice is about" value={deal} onChange={(e) => setDeal(e.target.value)} className={`${inputCls} max-w-xs`}>
+        <select aria-label="Deal this notice is about" value={deal} onChange={(e) => setDeal(e.target.value)} className={cn(inputCls, "max-w-xs")}>
           <option value="">Pick the deal…</option>
           {candidates.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
         </select>

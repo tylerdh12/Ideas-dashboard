@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Bars, Donut, Trend } from "@/components/charts";
 import { FilterBar } from "@/components/filter-bar";
 import { SlidesExport } from "@/components/slides-export";
-import { Card, CardHeader, Empty, PageHeader, Stat } from "@/components/ui";
+import { Card, CardHeader, Empty, LinkTabs, PageHeader, Stat } from "@/components/ui";
 import { loadPage } from "@/lib/data";
 import { requirePageRole } from "@/lib/auth";
 import { cn, date, money, pct } from "@/lib/format";
@@ -48,12 +48,7 @@ export default async function Analytics({ searchParams }: PageProps<"/analytics"
       <PageHeader title="Analytics" description="Every number comes from one shared set of calculations, so the same metric never disagrees between pages." actions={<SlidesExport />} />
       <FilterBar members={options.members} agencies={options.agencies} accounts={options.accounts} count={rows.length} total={all.length} />
 
-      <nav className="mb-4 flex gap-1 overflow-x-auto border-b border-border text-sm">
-        {TABS.map((t) => (
-          <Link key={t.key} href={qs(t.key)} scroll={false}
-            className={cn("-mb-px border-b-2 px-3 py-2 whitespace-nowrap", tab === t.key ? "border-accent font-medium" : "border-transparent text-fg-muted hover:text-fg")}>{t.label}</Link>
-        ))}
-      </nav>
+      <LinkTabs label="Analytics views" active={tab} tabs={TABS.map((t) => ({ key: t.key, label: t.label, href: qs(t.key) }))} />
 
       {!rows.length ? <Card><Empty title="No deals match these filters" /></Card> : (
         <>
@@ -111,7 +106,7 @@ export default async function Analytics({ searchParams }: PageProps<"/analytics"
               <Card className="overflow-x-auto">
                 <CardHeader title="Who covers what" description="Active deals per person against their capacity. A deal with two owners counts for both." />
                 <table className="w-full min-w-[720px] text-sm">
-                  <thead><tr className="border-y border-border text-left text-fg-muted">
+                  <thead><tr className="border-y border-border text-left text-muted-foreground">
                     <th className="px-4 py-2 font-medium">Person</th><th className="px-4 py-2 font-medium">Active</th><th className="px-4 py-2 font-medium">Load</th>
                     <th className="px-4 py-2 font-medium">Due in 14 days</th><th className="px-4 py-2 font-medium">Overdue</th><th className="px-4 py-2 font-medium">Open value</th><th className="px-4 py-2 font-medium">Next due</th>
                   </tr></thead>
@@ -121,9 +116,9 @@ export default async function Analytics({ searchParams }: PageProps<"/analytics"
                       return (
                         <tr key={c.id} className="border-b border-border last:border-0">
                           <td className="px-4 py-2"><Link className="hover:underline" href={`/opportunities?owner=${c.id}`}>{c.name}</Link></td>
-                          <td className="px-4 py-2 tabular">{c.active}{c.capacity ? <span className="text-fg-muted"> / {c.capacity}</span> : null}</td>
+                          <td className="px-4 py-2 tabular">{c.active}{c.capacity ? <span className="text-muted-foreground"> / {c.capacity}</span> : null}</td>
                           <td className="px-4 py-2">
-                            {load === null ? <span className="text-fg-muted">No capacity set</span> : (
+                            {load === null ? <span className="text-muted-foreground">No capacity set</span> : (
                               <div className="flex items-center gap-2">
                                 <div className="h-2 w-28 overflow-hidden rounded bg-muted"><div className={cn("h-full", load > 1 ? "bg-red-500" : load > 0.8 ? "bg-amber-500" : "bg-emerald-500")} style={{ width: `${Math.min(100, load * 100)}%` }} /></div>
                                 <span className="tabular text-xs">{Math.round(load * 100)}%</span>
@@ -153,7 +148,7 @@ export default async function Analytics({ searchParams }: PageProps<"/analytics"
                 </Card>
                 <Card className="overflow-x-auto">
                   <table className="w-full min-w-[640px] text-sm">
-                    <thead><tr className="border-b border-border text-left text-fg-muted">
+                    <thead><tr className="border-b border-border text-left text-muted-foreground">
                       <th className="px-4 py-2 font-medium">Agency</th><th className="px-4 py-2 font-medium">Deals</th><th className="px-4 py-2 font-medium">Open</th><th className="px-4 py-2 font-medium">Won</th><th className="px-4 py-2 font-medium">Lost</th><th className="px-4 py-2 font-medium">Win rate</th><th className="px-4 py-2 font-medium">Known value</th>
                     </tr></thead>
                     <tbody>{ag.map((a) => (
@@ -189,8 +184,8 @@ export default async function Analytics({ searchParams }: PageProps<"/analytics"
                 <Card>
                   <CardHeader title="Who beat us" description="Awardee on deals we lost." />
                   <ul className="px-5 pb-4 text-sm">
-                    {[...winners.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([n, c]) => <li key={n} className="flex justify-between py-1"><span>{n}</span><span className="tabular text-fg-muted">{c}</span></li>)}
-                    {!winners.size && <li className="text-fg-muted">No awardees recorded.</li>}
+                    {[...winners.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([n, c]) => <li key={n} className="flex justify-between py-1"><span>{n}</span><span className="tabular text-muted-foreground">{c}</span></li>)}
+                    {!winners.size && <li className="text-muted-foreground">No awardees recorded.</li>}
                   </ul>
                 </Card>
                 <Card>
@@ -241,8 +236,8 @@ export default async function Analytics({ searchParams }: PageProps<"/analytics"
                       {aging.slice(0, 50).map((x) => (
                         <li key={x.id} className="flex gap-3 px-5 py-2">
                           <Link href={`/opportunities/${x.id}`} className="flex-1 truncate hover:underline">{x.ideasId}: {x.title}</Link>
-                          <span className="text-fg-muted">{x.owners.map((o) => o.name).join(", ") || "Unassigned"}</span>
-                          <span className="w-24 text-right text-fg-muted tabular">{date(x.rfpReleaseDate ?? x.createdAt)}</span>
+                          <span className="text-muted-foreground">{x.owners.map((o) => o.name).join(", ") || "Unassigned"}</span>
+                          <span className="w-24 text-right text-muted-foreground tabular">{date(x.rfpReleaseDate ?? x.createdAt)}</span>
                         </li>
                       ))}
                     </ul>
@@ -259,7 +254,7 @@ export default async function Analytics({ searchParams }: PageProps<"/analytics"
                 <CardHeader title="Opportunities by base or installation" description="From the location on each deal. Locations the AI suggested are marked for review on the deal until someone confirms them." />
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
-                    <thead className="text-xs text-fg-muted"><tr className="border-b border-border"><th className="px-5 py-2 text-left font-medium">Location</th><th className="px-3 py-2 text-right font-medium">Total</th><th className="px-3 py-2 text-right font-medium">Open</th><th className="px-3 py-2 text-right font-medium">Won</th><th className="px-5 py-2 text-right font-medium">Lost</th></tr></thead>
+                    <thead className="text-xs text-muted-foreground"><tr className="border-b border-border"><th className="px-5 py-2 text-left font-medium">Location</th><th className="px-3 py-2 text-right font-medium">Total</th><th className="px-3 py-2 text-right font-medium">Open</th><th className="px-3 py-2 text-right font-medium">Won</th><th className="px-5 py-2 text-right font-medium">Lost</th></tr></thead>
                     <tbody>
                       {locs.map((l) => <tr key={l.name} className="border-b border-border last:border-0"><td className="px-5 py-2">{l.name}</td><td className="px-3 py-2 text-right tabular">{l.total}</td><td className="px-3 py-2 text-right tabular">{l.open}</td><td className="px-3 py-2 text-right tabular">{l.won}</td><td className="px-5 py-2 text-right tabular">{l.lost}</td></tr>)}
                     </tbody>

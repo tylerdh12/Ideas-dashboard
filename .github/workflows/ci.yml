@@ -1,7 +1,8 @@
 # Checks every change, and builds the deployable images:
-#   main -> ghcr.io/<owner>/ideas-dashboard:prod   (production deploys from main only)
-#   dev  -> ghcr.io/<owner>/ideas-dashboard:dev    (development environment)
-# No other branch produces an image. Changes reach main only through a pull request from dev.
+#   release vX.Y.Z (tag on main) -> ghcr.io/<owner>/ideas-dashboard:prod, :vX.Y.Z, :X.Y   (production)
+#   push to dev                  -> ghcr.io/<owner>/ideas-dashboard:dev                     (development)
+# Pushes to main are checked but don't publish: production images come only from a published
+# GitHub release whose tag points at a commit on main. Changes reach main only through a PR from dev.
 name: CI
 
 on:
@@ -9,6 +10,8 @@ on:
     branches: [main, dev]
   pull_request:
     branches: [main, dev]
+  release:
+    types: [published]
 
 permissions:
   contents: read
@@ -63,13 +66,22 @@ jobs:
   image:
     name: Build and publish image
     needs: check
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
+    if: (github.event_name == 'push' && github.ref == 'refs/heads/dev') || github.event_name == 'release'
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: Releases must be cut from main
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if ! echo "$TAG" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then echo "::error::Release tag '$TAG' must look like v1.2.3"; exit 1; fi
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then echo "::error::Tag $TAG is not on main. Merge dev into main first, then release from main."; exit 1; fi
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -80,9 +92,17 @@ jobs:
         id: tags
         run: |
           owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
-          channel=$([ "${{ github.ref_name }}" = "main" ] && echo prod || echo dev)
-          echo "app=ghcr.io/$owner/ideas-dashboard:$channel,ghcr.io/$owner/ideas-dashboard:$channel-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
-          echo "tools=ghcr.io/$owner/ideas-dashboard-tools:$channel,ghcr.io/$owner/ideas-dashboard-tools:$channel-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          tags() {
+            local img="ghcr.io/$owner/$1"
+            if [ "${{ github.event_name }}" = "release" ]; then
+              v="${{ github.event.release.tag_name }}"; mm=$(echo "${v#v}" | cut -d. -f1,2)
+              echo "$img:prod,$img:$v,$img:$mm"
+            else
+              echo "$img:dev,$img:dev-${GITHUB_SHA::7}"
+            fi
+          }
+          echo "app=$(tags ideas-dashboard)" >> "$GITHUB_OUTPUT"
+          echo "tools=$(tags ideas-dashboard-tools)" >> "$GITHUB_OUTPUT"
       - name: App image
         uses: docker/build-push-action@v6
         with:
@@ -90,7 +110,9 @@ jobs:
           target: run
           push: true
           tags: ${{ steps.tags.outputs.app }}
-          build-args: GIT_SHA=${{ github.sha }}
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+            APP_VERSION=${{ github.event.release.tag_name || 'dev' }}
       - name: Migrate and worker image
         uses: docker/build-push-action@v6
         with:
@@ -98,4 +120,6 @@ jobs:
           target: tools
           push: true
           tags: ${{ steps.tags.outputs.tools }}
-          build-args: GIT_SHA=${{ github.sha }}
+          build-args: |
+            GIT_SHA=${{ github.sha }}
+            APP_VERSION=${{ github.event.release.tag_name || 'dev' }}
