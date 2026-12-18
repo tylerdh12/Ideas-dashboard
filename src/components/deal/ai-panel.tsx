@@ -29,10 +29,11 @@ export function AiPanel({ id, title, cachedBrief, workspaces }: { id: string; ti
   const [outline, setOutline] = useState<Outline | null>(null);
   const [details, setDetails] = useState<Parameters<typeof AiDetailsResult>[0]["r"] | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
+  const [noCui, setNoCui] = useState(false);
 
   const go = (k: AiKind) => start(async () => {
     setRunning(k); setError(null);
-    const r = await runAi(id, k);
+    const r = await runAi(id, k, noCui);
     setRunning(null);
     if (!r.ok) return setError(r.error);
     if (k === "brief") setBrief(r.result as Brief);
@@ -42,11 +43,18 @@ export function AiPanel({ id, title, cachedBrief, workspaces }: { id: string; ti
     if (k === "details") setDetails(r.result as Parameters<typeof AiDetailsResult>[0]["r"]);
   });
   const btn = (k: AiKind, label: string, icon: React.ReactNode) => (
-    <Button disabled={pending} onClick={() => go(k)}>{running === k ? <Loader2 size={14} className="animate-spin" /> : icon} {label}</Button>
+    <Button disabled={pending || !noCui} onClick={() => go(k)}>{running === k ? <Loader2 size={14} className="animate-spin" /> : icon} {label}</Button>
   );
 
   return (
     <div className="space-y-4">
+      <div role="note" className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950/40">
+        <p className="font-medium text-amber-900 dark:text-amber-200">CUI warning</p>
+        <p className="mt-1 text-amber-900/90 dark:text-amber-200/90">AI tools send this deal&rsquo;s details and notes to a Gemini model. Controlled Unclassified Information must never be sent. If this deal or its notes contain CUI, mark the deal as CUI instead and AI turns off.</p>
+        <label className="mt-2 flex items-center gap-2 font-medium text-amber-950 dark:text-amber-100">
+          <input type="checkbox" checked={noCui} onChange={(e) => setNoCui(e.target.checked)} /> This deal has no CUI
+        </label>
+      </div>
       <div className="flex flex-wrap gap-2">
         {btn("brief", "Summarize", <Sparkles size={14} />)}
         {btn("bid", "Go/no-go + odds", <Target size={14} />)}
@@ -54,7 +62,7 @@ export function AiPanel({ id, title, cachedBrief, workspaces }: { id: string; ti
         {btn("outline", "Capture outline", <FileText size={14} />)}
         {btn("details", "Agency, location & owner", <ListChecks size={14} />)}
       </div>
-      <p className="text-xs text-muted-foreground">Runs on your own model and key (Profile → AI). AI output is a starting point; check it before you rely on it. Never paste CUI into AI tools; mark the deal or document as CUI instead.</p>
+      <p className="text-xs text-muted-foreground">Runs on your own model and key (Profile → AI). AI output is a starting point; check it before you rely on it.</p>
       {error && <p className="text-red-600">{error}</p>}
 
       {details && (

@@ -10,8 +10,9 @@ import {
 import { updateOpportunity } from "@/app/actions/opportunity";
 import { DocCuiToggle, HandoffButtons, LinkForm, LinkRow, ReReviewButton, SalesAckForm, TaskForm, TaskRow } from "@/components/deal/workflow-bits";
 import { amendmentLabel } from "@/lib/ideas-id";
-import { NO_BID_LABEL } from "@/lib/no-bid";
-import { phaseOf, SOLICITATION_PHASES } from "@/lib/stages";
+import { labelsOf } from "@/lib/no-bid";
+import { phaseOf, resolveStage, SOLICITATION_PHASES } from "@/lib/stages";
+import { getNoBidOptions, getPipeline } from "@/lib/pipeline";
 import { aiEnabled } from "@/lib/ai";
 import { can, requirePageRole } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -63,6 +64,11 @@ export default async function Deal({ params, searchParams }: PageProps<"/opportu
   });
   if (!d) notFound();
   const editor = can(user.role, "EDITOR");
+  const pipeline = await getPipeline();
+  const pstage = resolveStage(pipeline, d.stage, d.stageKey);
+  const stageLabel = (key: string | null, kind: keyof typeof STAGE_META) => pipeline.find((p) => p.key === key)?.label ?? STAGE_META[kind].label;
+  const noBidOptions = await getNoBidOptions();
+  const noBidLabels = labelsOf(noBidOptions);
   const similar = tab === "ai" ? await (async () => {
     const hits = await similarDecided(d.id, 6);
     const rows = await db.opportunity.findMany({ where: { id: { in: hits.map((h) => h.id) } }, select: { id: true, title: true, stage: true } });
@@ -120,7 +126,7 @@ export default async function Deal({ params, searchParams }: PageProps<"/opportu
           <p className="mt-0.5 text-xs text-muted-foreground">Phase: {phaseOf(d.stage).label}</p>
         </div>
         <div className="flex items-center gap-2">
-          {editor ? <StageSelect id={d.id} stage={d.stage} /> : <StageBadge stage={d.stage} />}
+          {editor ? <StageSelect id={d.id} stage={pstage.key} stages={pipeline} /> : <StageBadge stage={pstage} />}
         </div>
       </div>
 
@@ -137,7 +143,7 @@ export default async function Deal({ params, searchParams }: PageProps<"/opportu
           {d.dueDate && <div className={cn("text-xs", due.tone === "danger" ? "text-red-600" : due.tone === "warn" ? "text-amber-600" : "text-muted-foreground")}>{due.text}</div>}
           {(d.internalDueDate || d.legalReviewDate) && <div className="mt-1 text-xs text-muted-foreground">{d.internalDueDate && <>Internal {date(d.internalDueDate)}</>}{d.internalDueDate && d.legalReviewDate && " · "}{d.legalReviewDate && <>Legal {date(d.legalReviewDate)}</>}</div>}</Card>
         <Card className="p-3"><div className="text-xs text-muted-foreground">Decision</div><div className="mt-1 font-semibold">{d.decision === "UNDECIDED" ? "Undecided" : d.decision === "PURSUE" ? "Pursue" : "No bid"}</div>
-          {d.decision === "NO_BID" && d.noBidReasons.length > 0 && <div className="truncate text-xs text-muted-foreground" title={d.noBidReasons.map((r) => NO_BID_LABEL[r]).join(", ")}>{d.noBidReasons.map((r) => NO_BID_LABEL[r]).join(", ")}</div>}
+          {d.decision === "NO_BID" && d.noBidReasons.length > 0 && <div className="truncate text-xs text-muted-foreground" title={d.noBidReasons.map((r) => noBidLabels[r] ?? r).join(", ")}>{d.noBidReasons.map((r) => noBidLabels[r] ?? r).join(", ")}</div>}
           {d.reversedToNoBid && <div className="text-xs text-amber-600">Changed from pursue</div>}</Card>
         <Card className="p-3"><div className="text-xs text-muted-foreground">Go/no-go score</div><div className="mt-1 font-semibold">{scoreTotal == null ? "Not scored" : `${scoreTotal} / 25`}</div></Card>
         <Card className="p-3"><div className="text-xs text-muted-foreground">Risk</div><div className={cn("mt-1 font-semibold", risk.level === "High" ? "text-red-600" : risk.level === "Medium" ? "text-amber-600" : "text-green-600")}>{risk.level}</div>
@@ -188,7 +194,7 @@ export default async function Deal({ params, searchParams }: PageProps<"/opportu
               <Scorecard id={d.id} disabled={!editor} values={{
                 scoreCustomer: d.scoreCustomer, scoreTechnical: d.scoreTechnical, scoreCompetitive: d.scoreCompetitive, scorePrice: d.scorePrice,
                 scoreCapacity: d.scoreCapacity, decision: d.decision, decisionRationale: d.decisionRationale,
-              }} noBidReasons={d.noBidReasons} noBidOther={d.noBidOther} />
+              }} noBidReasons={d.noBidReasons} noBidOther={d.noBidOther} options={noBidOptions} />
               {d.decisionAt && <p className="mt-3 text-xs text-muted-foreground">Decision recorded {dateTime(d.decisionAt)}</p>}
             </div>
           </Card>
@@ -326,7 +332,7 @@ export default async function Deal({ params, searchParams }: PageProps<"/opportu
               {d.stageChanges.map((c) => (
                 <li key={c.id} className="flex items-center gap-2 border-b border-border py-2 last:border-0">
                   <span className="w-36 text-xs text-muted-foreground">{dateTime(c.changedAt)}</span>
-                  <span>{c.fromStage ? `${STAGE_META[c.fromStage].label} → ` : ""}<span className="font-medium">{STAGE_META[c.toStage].label}</span></span>
+                  <span>{c.fromStage ? `${stageLabel(c.fromKey, c.fromStage)} → ` : ""}<span className="font-medium">{stageLabel(c.toKey, c.toStage)}</span></span>
                   <span className="ml-auto text-xs text-muted-foreground">{c.changedBy?.name ?? (c.changedById ? "" : "sync")}</span>
                 </li>
               ))}

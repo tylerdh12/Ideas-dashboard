@@ -15,7 +15,8 @@ import { faker } from "@faker-js/faker";
 import { addDays, subDays } from "date-fns";
 import { db } from "../src/lib/db";
 import { resolveOwners } from "../src/lib/owners";
-import type { NoBidReason, SalesAck, Stage } from "../src/generated/prisma/enums";
+import type { SalesAck, Stage } from "../src/generated/prisma/enums";
+import type { NoBidReason } from "../src/lib/no-bid";
 import { DEFAULT_TEMPLATES } from "../src/lib/templates";
 
 const APP_ENV = process.env.APP_ENV;

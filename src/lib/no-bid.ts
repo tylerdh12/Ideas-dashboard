@@ -1,4 +1,8 @@
-import type { NoBidReason } from "@/generated/prisma/enums";
+import { z } from "zod";
+
+/** Reason keys are stored on deals. Admins can rename, add and retire reasons; keys never change. */
+export type NoBidReason = string;
+export type NoBidOption = { key: string; label: string; active: boolean };
 
 /** Carrie's standard no-bid reasons, agreed Nov 10. Order is the order people pick from. */
 export const NO_BID_REASONS: { key: NoBidReason; label: string }[] = [
@@ -17,7 +21,20 @@ export const NO_BID_REASONS: { key: NoBidReason; label: string }[] = [
   { key: "OTHER", label: "Other" },
 ];
 export const NO_BID_LABEL = Object.fromEntries(NO_BID_REASONS.map((r) => [r.key, r.label])) as Record<NoBidReason, string>;
-export const isNoBidReason = (v: string): v is NoBidReason => NO_BID_REASONS.some((r) => r.key === v);
+
+export const DEFAULT_NO_BID_OPTIONS: NoBidOption[] = NO_BID_REASONS.map((r) => ({ ...r, active: true }));
+
+export const NoBidOptionsSchema = z
+  .array(z.object({ key: z.string().regex(/^[A-Z][A-Z0-9_]{0,39}$/), label: z.string().trim().min(1, "Every reason needs a name").max(80), active: z.boolean() }))
+  .min(1)
+  .max(60)
+  .superRefine((list, ctx) => {
+    if (new Set(list.map((r) => r.key)).size !== list.length) ctx.addIssue({ code: "custom", message: "Two reasons share a key" });
+    if (!list.some((r) => r.key === "OTHER" && r.active)) ctx.addIssue({ code: "custom", message: "Keep \"Other\" so people can type a reason that isn't listed." });
+  });
+
+/** Labels for every reason ever configured, so retired reasons still read correctly on old deals. */
+export const labelsOf = (list: NoBidOption[]) => ({ ...NO_BID_LABEL, ...Object.fromEntries(list.map((r) => [r.key, r.label])) }) as Record<string, string>;
 
 /** Best-effort mapping of old free-text rationale to a standard reason (used by import). */
 export function guessNoBidReasons(text: string | null | undefined): NoBidReason[] {

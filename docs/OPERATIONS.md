@@ -6,10 +6,22 @@ linked from the README.
 
 ## Stages and phases
 
-The nine stages stay as they are (New, Under Review, Strategy, Pursuing, Bid Prep, Submitted, Won,
-Lost, Archived). The proposal team's four phases are shown on top of them:
+Admins shape the stages on **Admin > Stages & reasons**: add, rename, recolor, reorder or remove
+them (Tyler, Dec 18). Each stage "counts as" one of nine fixed categories (New, Under Review,
+Strategy, Pursuing, Bid Prep, Submitted, Won, Lost, Archived). Reports, alerts, win rate and open
+pipeline run on the category, so a stage called "Legal review" that counts as Bid Prep is treated
+like Bid Prep everywhere. Rules:
 
-| Phase | Stages |
+- Keep at least one stage that counts as New, Won, Lost and Archived. The app moves deals there itself
+  (intake, outcome notices, no-bid decisions).
+- Removing a stage that has deals asks where to move them. Each move is written to the deal's history.
+- Changing what a stage counts as updates the category of every deal in it.
+- The pipeline board, filters, badges, the "Deals by stage" chart, CSV export and the Sheet mirror
+  show the configured stages. The defaults are the original nine.
+
+The proposal team's four phases are shown on top of the categories:
+
+| Phase | Categories |
 |---|---|
 | Intake | New |
 | Decision | Under Review, Strategy |
@@ -35,7 +47,9 @@ leadership can see the whole market.
 
 ## Bid decisions
 
-- A no-bid needs at least one standard reason (Carrie's list, agreed Nov 10). "Other" needs text.
+- A no-bid needs at least one reason from the picklist. "Other" needs text. The list starts as
+  Carrie's 12 reasons (agreed Nov 10); admins rename, add, reorder or retire reasons on
+  **Admin > Stages & reasons**. A retired reason stays on deals that used it and in reports.
 - A pursue needs a short rationale. Turning a pursue into a no-bid is recorded as a reversal.
 - When a deal is pursued, the app creates its bid folders in Drive (`1 - Solicitation`,
   `2 - Author workspace`, `3 - Pricing`, `4 - Final submission`) and copies the templates listed in
@@ -79,6 +93,11 @@ Nothing changes on a deal by itself.
 Mark a deal or a single document CUI when it holds Controlled Unclassified Information. The app
 then keeps it out of AI, search by meaning, Drive copies and the Sheet mirror's title column.
 Details in SECURITY.md.
+
+People are warned in three places: a banner at the top of every page (once a day until dismissed),
+the AI tab (AI stays off until the person ticks "This deal has no CUI", each visit), and the upload
+form ("Contains CUI" box). The AI question box in the command menu reminds people not to type CUI.
+Legal review of these rules is still to come; this is a working demo.
 
 ## Year-end closeout
 

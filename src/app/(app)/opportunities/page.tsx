@@ -7,7 +7,7 @@ import { loadPage } from "@/lib/data";
 import { can, currentUser } from "@/lib/auth";
 import { cn, date, money, relDue } from "@/lib/format";
 import { toQuery } from "@/lib/filters";
-import { STAGE_GROUPS, STAGES } from "@/lib/stages";
+import { STAGE_GROUPS, stageOrder } from "@/lib/stages";
 
 export const metadata = { title: "Opportunities" };
 
@@ -34,7 +34,7 @@ export default async function Opportunities({ searchParams }: PageProps<"/opport
       case "ideasId": return r.ideasId;
       case "title": return r.title.toLowerCase();
       case "agency": return r.agencyName?.toLowerCase() ?? "~";
-      case "stage": return STAGES.indexOf(r.stage);
+      case "stage": return stageOrder(options.stages, r.stageKey);
       case "owner": return r.owners[0]?.name.toLowerCase() ?? "~";
       case "next": return r.openTasks[0]?.dueDate ? +r.openTasks[0].dueDate : Number.MAX_SAFE_INTEGER;
       case "value": return r.value ?? -1;
@@ -52,7 +52,7 @@ export default async function Opportunities({ searchParams }: PageProps<"/opport
         description={group ? `${group.label}: ${group.stages.length} stages` : "Every solicitation, filterable and sortable. Select deals to compare them side by side."}
         actions={can(user?.role, "EDITOR") && <LinkButton href="/opportunities/new" variant="primary"><Plus size={14} /> Add opportunity</LinkButton>}
       />
-      <FilterBar members={options.members} agencies={options.agencies} accounts={options.accounts} count={rows.length} total={all.length} />
+      <FilterBar members={options.members} agencies={options.agencies} accounts={options.accounts} stages={options.stages} count={rows.length} total={all.length} />
       <form action="/compare" method="get">
         <Card className="overflow-hidden">
           {sorted.length ? (
@@ -88,7 +88,7 @@ export default async function Opportunities({ searchParams }: PageProps<"/opport
                         {r.containsCui && <Badge className="ml-2 border-red-400 text-red-700 dark:text-red-300">CUI</Badge>}
                       </TableCell>
                       <TableCell className="whitespace-nowrap text-muted-foreground">{r.agencyName ?? "—"}</TableCell>
-                      <TableCell className=""><StageBadge stage={r.stage} /></TableCell>
+                      <TableCell className=""><StageBadge stage={r.pstage} /></TableCell>
                       <TableCell className="whitespace-nowrap">
                         {r.owners.length ? r.owners.map((o) => o.name).join(", ") : <span className="text-amber-600 dark:text-amber-400">Unassigned</span>}
                       </TableCell>

@@ -150,3 +150,44 @@ describe("outcome mailbox day windows", () => {
     expect(dayWindows("award", new Date("2026-01-01T00:00:00Z"))).toHaveLength(15);
   });
 });
+
+describe("configurable stages", () => {
+  it("keeps the original nine by default and validates edits", async () => {
+    const { DEFAULT_PIPELINE, PipelineStagesSchema } = await import("@/lib/stages");
+    expect(DEFAULT_PIPELINE.map((s) => s.key)).toEqual(["NEW", "UNDER_REVIEW", "STRATEGY", "PURSUING", "BID_PREP", "SUBMITTED", "WON", "LOST", "ARCHIVED"]);
+    const legal = { key: "LEGAL_REVIEW", label: "Legal review", color: "#14b8a6", kind: "BID_PREP" as const };
+    expect(PipelineStagesSchema.safeParse([...DEFAULT_PIPELINE, legal]).success).toBe(true);
+    expect(PipelineStagesSchema.safeParse(DEFAULT_PIPELINE.filter((s) => s.kind !== "WON")).success).toBe(false);
+    expect(PipelineStagesSchema.safeParse([...DEFAULT_PIPELINE, { ...legal, key: "NEW" }]).success).toBe(false);
+  });
+  it("resolves a deal's stage and falls back when a stage is gone or its category changed", async () => {
+    const { DEFAULT_PIPELINE, resolveStage, targetStage, stageKeyFrom } = await import("@/lib/stages");
+    const list = [...DEFAULT_PIPELINE.filter((s) => s.key !== "STRATEGY"), { key: "LEGAL", label: "Legal", color: "#000000", kind: "BID_PREP" as const }];
+    expect(resolveStage(list, "BID_PREP", "LEGAL").label).toBe("Legal");
+    expect(resolveStage(list, "PURSUING", "LEGAL").key).toBe("PURSUING");
+    expect(resolveStage(list, "STRATEGY", "STRATEGY").label).toBe("Strategy");
+    expect(targetStage(list, "LEGAL")?.kind).toBe("BID_PREP");
+    expect(targetStage(list, "WON")?.key).toBe("WON");
+    expect(targetStage(list, "NOPE")).toBeNull();
+    expect(stageKeyFrom("Legal review / 2")).toBe("LEGAL_REVIEW_2");
+  });
+  it("filters by a single configured stage or a category group", () => {
+    const base = { tsrNumber: null, agencyId: null, agencyName: null, dueDate: null, owners: [], ownerRaw: null };
+    const rows = [
+      { ...base, ideasId: "A", title: "a", stage: "BID_PREP" as const, stageKey: "LEGAL" },
+      { ...base, ideasId: "B", title: "b", stage: "BID_PREP" as const, stageKey: "BID_PREP" },
+    ];
+    expect(applyFilters(rows, { stage: "LEGAL" }).map((r) => r.ideasId)).toEqual(["A"]);
+    expect(applyFilters(rows, { stage: "active" })).toHaveLength(2);
+  });
+});
+
+describe("editable no-bid reasons", () => {
+  it("requires Other and unique keys", async () => {
+    const { DEFAULT_NO_BID_OPTIONS, NoBidOptionsSchema, labelsOf } = await import("@/lib/no-bid");
+    expect(DEFAULT_NO_BID_OPTIONS).toHaveLength(13);
+    expect(NoBidOptionsSchema.safeParse([...DEFAULT_NO_BID_OPTIONS, { key: "FUNDING", label: "No funding", active: true }]).success).toBe(true);
+    expect(NoBidOptionsSchema.safeParse(DEFAULT_NO_BID_OPTIONS.filter((r) => r.key !== "OTHER")).success).toBe(false);
+    expect(labelsOf([{ key: "LOW_PWIN", label: "Low win odds", active: false }]).LOW_PWIN).toBe("Low win odds");
+  });
+});

@@ -3,7 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Download, Search, SlidersHorizontal, X } from "lucide-react";
-import { STAGE_GROUPS, STAGE_META, STAGES } from "@/lib/stages";
+import { DEFAULT_PIPELINE, STAGE_GROUPS, type PipelineStage } from "@/lib/stages";
 import { buttonVariants, inputCls } from "./ui";
 import { cn } from "@/lib/utils";
 
@@ -11,6 +11,7 @@ export function FilterBar({
   members,
   agencies,
   accounts = [],
+  stages = DEFAULT_PIPELINE,
   count,
   total,
   exportable = true,
@@ -19,6 +20,7 @@ export function FilterBar({
   members: { id: string; name: string }[];
   agencies: { id: string; name: string }[];
   accounts?: string[];
+  stages?: PipelineStage[];
   count: number;
   total: number;
   exportable?: boolean;
@@ -64,7 +66,7 @@ export function FilterBar({
           <option value="">All stages</option>
           {Object.entries(STAGE_GROUPS).map(([k, g]) => <option key={k} value={k}>{g.label}</option>)}
           <option disabled>──────────</option>
-          {STAGES.map((s) => <option key={s} value={s}>{STAGE_META[s].label}</option>)}
+          {stages.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
         </select>
       )}
       <select aria-label="Agency" className={sel} value={sp.get("agency") ?? ""} onChange={(e) => set("agency", e.target.value)}>

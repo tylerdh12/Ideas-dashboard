@@ -1,7 +1,8 @@
 import "server-only";
 import { db } from "./db";
 import { env } from "./env";
-import { STAGE_META } from "./stages";
+import { resolveStage } from "./stages";
+import { getPipeline } from "./pipeline";
 import { registerJob } from "./jobs";
 import { workspacesSheets, workspacesToken } from "./workspaces";
 import { csvSafe } from "./csv";
@@ -36,7 +37,7 @@ async function rowFor(id: string): Promise<(string | number)[] | null> {
   const scored = scores.every((s) => s != null) ? scores.reduce((a, b) => a! + b!, 0)! : "";
   const row: (string | number)[] = [
     // CUI deals: keep the row so counts match, but leave the title out of Google Sheets.
-    o.id, o.ideasId, o.tsrNumber ?? "", o.containsCui ? "(marked CUI: open in the app)" : o.title, o.agency?.name ?? "", o.contractingOffice ?? "", STAGE_META[o.stage].label,
+    o.id, o.ideasId, o.tsrNumber ?? "", o.containsCui ? "(marked CUI: open in the app)" : o.title, o.agency?.name ?? "", o.contractingOffice ?? "", resolveStage(await getPipeline(), o.stage, o.stageKey).label,
     o.decision === "UNDECIDED" ? "" : o.decision === "PURSUE" ? "Pursue" : "No bid", o.priority ?? "",
     num(o.estimatedValue), num(o.probability), day(o.dueDate), day(o.closeDate), lead, o.owners.map((x) => x.teamMember.name).join(", "),
     o.setAside ?? "", o.contractVehicle ?? "", scored, o.awardedTo ?? "", num(o.awardValue), o.source, day(o.createdAt),

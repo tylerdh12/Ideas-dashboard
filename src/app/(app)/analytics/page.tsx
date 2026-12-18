@@ -6,8 +6,9 @@ import { Card, CardHeader, Empty, LinkTabs, PageHeader, Stat } from "@/component
 import { loadPage } from "@/lib/data";
 import { requirePageRole } from "@/lib/auth";
 import { cn, date, money, pct } from "@/lib/format";
-import { agingSinceRelease, bidNoBid, byAgency, byLocation, coverageByOwner, cycleTime, intakeLag, intakeVolume, monthlyIntake, noBidReasonCounts, salesAckCounts, stageCounts, sumValue, weightedPipeline, winRate } from "@/lib/metrics";
-import { NO_BID_LABEL } from "@/lib/no-bid";
+import { agingSinceRelease, bidNoBid, byAgency, byLocation, coverageByOwner, cycleTime, intakeLag, intakeVolume, monthlyIntake, noBidReasonCounts, salesAckCounts, sumValue, weightedPipeline, winRate } from "@/lib/metrics";
+import { labelsOf } from "@/lib/no-bid";
+import { getNoBidOptions } from "@/lib/pipeline";
 import { OPEN_STAGES, STAGES, STAGE_META } from "@/lib/stages";
 
 export const metadata = { title: "Analytics" };
@@ -28,6 +29,7 @@ export default async function Analytics({ searchParams }: PageProps<"/analytics"
   const sp = await searchParams;
   const tab = TABS.find((t) => t.key === sp.tab)?.key ?? "summary";
   const { rows, all, options, members } = await loadPage(Promise.resolve(sp));
+  const noBidLabels = labelsOf(await getNoBidOptions());
   const qs = (t: string) => {
     const p = new URLSearchParams();
     for (const [k, v] of Object.entries(sp)) if (typeof v === "string" && k !== "tab") p.set(k, v);
@@ -40,13 +42,12 @@ export default async function Analytics({ searchParams }: PageProps<"/analytics"
   const ov = sumValue(open);
   const wp = weightedPipeline(rows);
   const ct = cycleTime(rows);
-  const counts = stageCounts(rows);
   const decided = rows.filter((r) => r.stage === "WON" || r.stage === "LOST");
 
   return (
     <>
       <PageHeader title="Analytics" description="Every number comes from one shared set of calculations, so the same metric never disagrees between pages." actions={<SlidesExport />} />
-      <FilterBar members={options.members} agencies={options.agencies} accounts={options.accounts} count={rows.length} total={all.length} />
+      <FilterBar members={options.members} agencies={options.agencies} accounts={options.accounts} stages={options.stages} count={rows.length} total={all.length} />
 
       <LinkTabs label="Analytics views" active={tab} tabs={TABS.map((t) => ({ key: t.key, label: t.label, href: qs(t.key) }))} />
 
@@ -63,7 +64,7 @@ export default async function Analytics({ searchParams }: PageProps<"/analytics"
               <Card>
                 <CardHeader title="Deals by stage" />
                 <div className="px-3 pb-4">
-                  <Donut data={STAGES.filter((s) => counts[s].count).map((s) => ({ name: STAGE_META[s].label, value: counts[s].count, color: STAGE_META[s].color }))} />
+                  <Donut data={options.stages.map((s) => ({ name: s.label, value: rows.filter((r) => r.stageKey === s.key).length, color: s.color })).filter((x) => x.value)} />
                 </div>
               </Card>
             </div>
@@ -89,7 +90,7 @@ export default async function Analytics({ searchParams }: PageProps<"/analytics"
                   <div className="px-3 pb-4"><Bars data={v.weekly} x="label" series={[{ key: "count", label: "Notices", color: "#6366f1" }]} height={240} /></div>
                 </Card>
                 <Card className="lg:col-span-2">
-                  <CardHeader title="New deals per month" description="Stacked by the stage each deal is in today." />
+                  <CardHeader title="New deals per month" description="Stacked by the stage category each deal is in today." />
                   <div className="px-3 pb-4"><Bars data={m} x="label" stacked series={STAGES.map((s) => ({ key: s, label: STAGE_META[s].label, color: STAGE_META[s].color }))} height={300} /></div>
                 </Card>
                 <Card className="lg:col-span-2">
@@ -200,7 +201,7 @@ export default async function Analytics({ searchParams }: PageProps<"/analytics"
           })()}
           {tab === "bid" && (() => {
             const b = bidNoBid(rows);
-            const r = noBidReasonCounts(rows, NO_BID_LABEL);
+            const r = noBidReasonCounts(rows, noBidLabels);
             return (
               <div className="grid gap-4 lg:grid-cols-2">
                 <div className="grid grid-cols-2 gap-3 lg:col-span-2 md:grid-cols-4">

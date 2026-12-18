@@ -3,7 +3,25 @@
 All notable changes to the IDEAS Dashboard. Versions follow [semantic versioning](https://semver.org).
 Production runs releases cut from `main` (see [docs/DEPLOY.md](docs/DEPLOY.md)).
 
-## [1.0.1] - 2026-12-18
+## [1.1.0] - 2026-12-18
+
+Includes the fixes prepared as 1.0.1, which was not published on its own.
+
+### Added
+- **Configurable stages.** Admins add, rename, recolor, reorder and remove pipeline stages on
+  Admin > Stages & reasons. Each stage counts as one of the nine categories, so reports, alerts and
+  win rate keep working. Removing a stage moves its deals to a stage the admin picks, with history.
+- **Editable no-bid reasons.** Admins rename, add, reorder and retire reasons. Retired reasons stay on
+  old deals and in reports.
+- **CUI warnings.** A daily banner on every page, a warning above the AI tools that must be confirmed
+  ("This deal has no CUI") before AI runs (enforced on the server too), a "Contains CUI" box on upload,
+  and a reminder in the command menu's AI question box.
+
+### Changed
+- Pipeline board, filters, stage badges, owner coverage, the "Deals by stage" chart, CSV export
+  (new "Stage category" column) and the Sheet mirror use the configured stages.
+- Migration `20261218200000_configurable_stages`: adds `stageKey` to deals and stage history, and
+  stores no-bid reasons as text.
 
 ### Fixed
 - Marking a document or a whole deal as CUI now trashes its existing Google Drive copies (with the

@@ -17,7 +17,7 @@ export class UploadError extends Error {
  * The single path every document takes into the system (extension capture or manual upload):
  * size cap -> type allowlist by content -> malware scan -> de-duplicate by hash -> store -> record -> audit.
  */
-export async function ingestDocument(input: { opportunityId: string; fileName: string; bytes: Buffer; sourceUrl?: string | null; userId: string }) {
+export async function ingestDocument(input: { opportunityId: string; fileName: string; bytes: Buffer; sourceUrl?: string | null; userId: string; cui?: boolean }) {
   const max = env.MAX_UPLOAD_MB * 1024 * 1024;
   if (input.bytes.length > max) throw new UploadError(`File is larger than ${env.MAX_UPLOAD_MB} MB`, 413);
   const fileName = cleanFileName(input.fileName);
@@ -40,7 +40,7 @@ export async function ingestDocument(input: { opportunityId: string; fileName: s
     data: {
       opportunityId: input.opportunityId, fileName, mimeType: check.mime, sizeBytes: input.bytes.length, sha256,
       storage: stored.kind, storageKey: stored.key, webUrl: stored.webUrl, sourceUrl: input.sourceUrl ?? null,
-      scanStatus: scan.status, scanDetail: scan.detail ?? null, uploadedById: input.userId,
+      scanStatus: scan.status, scanDetail: scan.detail ?? null, uploadedById: input.userId, cui: input.cui ?? false,
     },
   });
   await queueDriveSync(document.id, input.userId);

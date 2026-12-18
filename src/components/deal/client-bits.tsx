@@ -3,8 +3,8 @@
 import { useActionState, useState, useTransition } from "react";
 import { CalendarPlus, ExternalLink, FolderOpen, Loader2, Trash2, UploadCloud, Video } from "lucide-react";
 import type { Stage } from "@/generated/prisma/enums";
-import { STAGE_META, STAGES } from "@/lib/stages";
-import { NO_BID_REASONS } from "@/lib/no-bid";
+import type { PipelineStage } from "@/lib/stages";
+import { DEFAULT_NO_BID_OPTIONS, type NoBidOption } from "@/lib/no-bid";
 import { addNote, deleteDocument, moveStage, recordOutcome, saveScorecard, setOwners, uploadDocuments, type ActionState } from "@/app/actions/opportunity";
 import { addDeadlineToCalendar, copyDocumentToDrive, findMeetingNotes, importMeetingNotes, openDriveFolder, scheduleReview } from "@/app/actions/integrations";
 import { Button, Field, inputCls } from "@/components/ui";
@@ -21,17 +21,17 @@ function Msg({ s }: { s?: ActionState & { url?: string } }) {
   );
 }
 
-export function StageSelect({ id, stage, disabled }: { id: string; stage: Stage; disabled?: boolean }) {
+export function StageSelect({ id, stage, stages, disabled }: { id: string; stage: string; stages: PipelineStage[]; disabled?: boolean }) {
   const [pending, start] = useTransition();
   return (
     <select
       className={cn(inputCls, "w-auto")}
       defaultValue={stage}
       disabled={disabled || pending}
-      onChange={(e) => start(() => moveStage(id, e.target.value as Stage))}
+      onChange={(e) => start(() => moveStage(id, e.target.value))}
       aria-label="Stage"
     >
-      {STAGES.map((s) => <option key={s} value={s}>{STAGE_META[s].label}</option>)}
+      {stages.map((s) => <option key={s.key} value={s.key}>{s.label}</option>)}
     </select>
   );
 }
@@ -74,7 +74,7 @@ const SCORES = [
   ["scorePrice", "Price position"], ["scoreCapacity", "Team capacity"],
 ] as const;
 
-export function Scorecard({ id, values, disabled, noBidReasons = [], noBidOther }: { id: string; values: Record<string, number | string | null>; disabled?: boolean; noBidReasons?: string[]; noBidOther?: string | null }) {
+export function Scorecard({ id, values, disabled, noBidReasons = [], noBidOther, options = DEFAULT_NO_BID_OPTIONS }: { id: string; values: Record<string, number | string | null>; disabled?: boolean; noBidReasons?: string[]; noBidOther?: string | null; options?: NoBidOption[] }) {
   const [state, action, pending] = useActionState(saveScorecard.bind(null, id), undefined);
   const [decision, setDecision] = useState(String(values.decision ?? "UNDECIDED"));
   const [reasons, setReasons] = useState<string[]>(noBidReasons);
@@ -104,7 +104,7 @@ export function Scorecard({ id, values, disabled, noBidReasons = [], noBidOther 
         <fieldset disabled={disabled} className="space-y-2">
           <legend className="text-sm font-medium">No-bid reasons <span className="font-normal text-muted-foreground">(pick all that apply)</span></legend>
           <div className="flex flex-wrap gap-1.5">
-            {NO_BID_REASONS.map((r) => {
+            {options.filter((r) => r.active || noBidReasons.includes(r.key)).map((r) => {
               const on = reasons.includes(r.key);
               return (
                 <label key={r.key} className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs focus-within:ring-2 focus-within:ring-primary ${on ? "border-primary bg-primary/10 font-medium" : "border-border text-muted-foreground"}`}>
@@ -162,8 +162,9 @@ export function UploadForm({ id, maxMb }: { id: string; maxMb: number }) {
   return (
     <form action={action} className="flex flex-wrap items-center gap-3">
       <input type="file" name="files" multiple accept=".pdf,.docx,.xlsx,.pptx,.doc,.xls,.zip,.txt,.csv,.png,.jpg,.jpeg" className="text-sm" />
+      <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" name="cui" /> Contains CUI</label>
       <Button disabled={pending}>{pending ? <Loader2 size={14} className="animate-spin" /> : <UploadCloud size={14} />} Upload</Button>
-      <span className="text-xs text-muted-foreground">PDF, Office, ZIP, text or images, up to {maxMb} MB each. Every file is type-checked and virus-scanned.</span>
+      <span className="w-full text-xs text-muted-foreground">PDF, Office, ZIP, text or images, up to {maxMb} MB each. Every file is type-checked and virus-scanned. <b className="font-medium text-amber-700 dark:text-amber-400">If a file has CUI markings, tick Contains CUI.</b> CUI files are never copied to Google Drive or sent to AI.</span>
       <Msg s={state} />
     </form>
   );

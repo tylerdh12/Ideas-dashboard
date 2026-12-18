@@ -44,6 +44,7 @@ export function CommandPalette({ open, onOpenChange, aiEnabled }: { open: boolea
               <CommandItem value="__ask" onSelect={() => start(async () => { const r = await askPipeline(q); if (r.url) go(r.url); else setError(r.error ?? "No answer"); })}>
                 <Sparkles /> {pending ? "Thinking…" : `Ask the pipeline: "${q}"`}
               </CommandItem>
+              <div className="px-2 py-1 text-xs text-amber-700 dark:text-amber-400">Your question goes to a Gemini model. Don&rsquo;t type CUI.</div>
               {error && <div role="alert" className="px-2 py-1 text-xs text-red-600">{error}</div>}
             </CommandGroup>
           )}
