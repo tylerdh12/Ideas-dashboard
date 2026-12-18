@@ -1,0 +1,101 @@
+# Checks every change, and builds the deployable images:
+#   main -> ghcr.io/<owner>/ideas-dashboard:prod   (production deploys from main only)
+#   dev  -> ghcr.io/<owner>/ideas-dashboard:dev    (development environment)
+# No other branch produces an image. Changes reach main only through a pull request from dev.
+name: CI
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+    branches: [main, dev]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  main-only-from-dev:
+    name: PRs into main come from dev
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check source branch
+        env:
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          if [ "$HEAD_REF" != "dev" ]; then
+            echo "::error::Pull requests into main must come from dev (this one is from '$HEAD_REF'). Retarget it to dev."
+            exit 1
+          fi
+
+  check:
+    name: Type check, lint, test, build
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env: { POSTGRES_PASSWORD: postgres, POSTGRES_DB: ideas }
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/ideas
+      DB_SCHEMA: ci
+      APP_ENV: test
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm db:migrate
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm audit --prod --audit-level high
+
+  image:
+    name: Build and publish image
+    needs: check
+    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Pick tags
+        id: tags
+        run: |
+          owner=$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          channel=$([ "${{ github.ref_name }}" = "main" ] && echo prod || echo dev)
+          echo "app=ghcr.io/$owner/ideas-dashboard:$channel,ghcr.io/$owner/ideas-dashboard:$channel-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+          echo "tools=ghcr.io/$owner/ideas-dashboard-tools:$channel,ghcr.io/$owner/ideas-dashboard-tools:$channel-${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
+      - name: App image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: run
+          push: true
+          tags: ${{ steps.tags.outputs.app }}
+          build-args: GIT_SHA=${{ github.sha }}
+      - name: Migrate and worker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          target: tools
+          push: true
+          tags: ${{ steps.tags.outputs.tools }}
+          build-args: GIT_SHA=${{ github.sha }}

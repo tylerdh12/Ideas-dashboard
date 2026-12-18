@@ -45,6 +45,9 @@ Checks: `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm build`.
 
 ## Production
 
+Production deploys from `main` only, and development from `dev`. Changes reach `main` through a pull request from `dev`. See [docs/DEPLOY.md](docs/DEPLOY.md).
+
+
 1. One Postgres database, schema `prod` (dev lives in schema `dev`), separate DB roles, TLS required. See [docs/DATABASE.md](docs/DATABASE.md).
 2. Set the production env (see `.env.example`). The app refuses to start with unsafe settings: KMS encryption, TLS, Workspaces sign-in, virus scanning, no dev login.
 3. `pnpm db:migrate` then run the web container and one `pnpm worker` (see `Dockerfile` / `docker-compose.yml`).

@@ -17,7 +17,10 @@ RUN pnpm prisma generate && pnpm build
 
 FROM node:22-alpine AS run
 WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0
+# Commit the image was built from (CI passes it). Production images come only from main.
+ARG GIT_SHA=unknown
+LABEL org.opencontainers.image.revision=$GIT_SHA org.opencontainers.image.source=https://github.com/tylerdh12/Ideas-dashboard
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0 GIT_SHA=$GIT_SHA
 RUN addgroup -S app && adduser -S app -G app
 COPY --from=build --chown=app:app /app/.next/standalone ./
 COPY --from=build --chown=app:app /app/.next/static ./.next/static
