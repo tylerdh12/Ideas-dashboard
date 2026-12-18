@@ -75,6 +75,10 @@ export const workspacesDrive = {
   async trash(token: string, fileId: string) {
     await call(token, "POST", "/gdrive/trash", { file_id: fileId });
   },
+  async copy(token: string, fileId: string, name: string, folderId: string) {
+    const r = pick(await call(token, "POST", "/gdrive/copy", { file_id: fileId, name, folder_id: folderId }));
+    return { id: r.id, url: r.url ?? docUrl(r.id) };
+  },
 };
 
 /** Workspaces Sheets actions API. raw=true always: deal text is stored literally, never run as a formula. */
@@ -113,10 +117,38 @@ export const workspacesSlides = {
   },
 };
 
-/** Workspaces Gmail actions API: used only to send a user their own opt-in alert digest. */
+/**
+ * Workspaces Gmail actions API. `send` only ever goes to the user's own address (opt-in digest and
+ * new-notice emails). Hand-offs to Sales/Contracts are created as drafts the person reviews and sends.
+ * `search`/`message` read the outcomes mailbox for award and no-bid notices.
+ */
+export type MailSummary = { id: string; subject: string; from: string; date: string | null; snippet: string };
+const mailFrom = (m: Json): MailSummary => {
+  const h = (m.headers ?? (m.payload as Json | undefined)?.headers ?? {}) as Json | { name: string; value: string }[];
+  const header = (n: string) => Array.isArray(h) ? h.find((x) => x.name?.toLowerCase() === n)?.value : (h as Json)[n] as string | undefined;
+  return {
+    id: String(m.id ?? m.message_id ?? ""),
+    subject: String(m.subject ?? header("subject") ?? ""),
+    from: String(m.from ?? header("from") ?? ""),
+    date: (m.date ?? header("date") ?? null) as string | null,
+    snippet: String(m.snippet ?? m.body ?? m.text ?? "").slice(0, 4000),
+  };
+};
 export const workspacesGmail = {
   async send(token: string, to: string, subject: string, body: string) {
     await call(token, "POST", "/gmail/send", { to, subject, body });
+  },
+  async draft(token: string, to: string, subject: string, body: string) {
+    return pick(await call(token, "POST", "/gmail/draft", { to, subject, body }));
+  },
+  async search(token: string, q: string, limit = 50): Promise<MailSummary[]> {
+    const d = await call(token, "GET", "/gmail/search", new URLSearchParams({ q, limit: String(Math.min(limit, 100)) }));
+    const list = (d.messages ?? d.results ?? d.data ?? d.items ?? []) as Json[];
+    return list.map(mailFrom).filter((m) => m.id);
+  },
+  async message(token: string, id: string): Promise<MailSummary> {
+    const d = await call(token, "GET", `/gmail/message/${encodeURIComponent(id)}`);
+    return mailFrom((d.message ?? d.data ?? d) as Json);
   },
 };
 

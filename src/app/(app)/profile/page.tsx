@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Card, CardHeader, LinkButton, PageHeader } from "@/components/ui";
-import { AiSettingsForm, DigestToggle, RevokeToken, TeamLink, TokenCreator, WorkspacesForm } from "@/components/profile/forms";
+import { AiSettingsForm, DigestToggle, NewNoticeToggle, RevokeToken, TeamLink, TokenCreator, WorkspacesForm } from "@/components/profile/forms";
 import { aiEnabled, orgDefaultAvailable } from "@/lib/ai";
 import { allowedProviders, embedModelAllowed, modelAllowed, WORKSPACES_EMBED_MODELS, WORKSPACES_TEXT_MODELS } from "@/lib/ai/policy";
 import { can, requirePageRole } from "@/lib/auth";
@@ -17,7 +17,7 @@ export default async function Profile() {
     db.userIntegration.findUnique({ where: { userId_kind: { userId: user.id, kind: "WORKSPACES_DRIVE" } }, select: { tokenLast4: true } }),
     db.apiToken.findMany({ where: { userId: user.id, revokedAt: null, expiresAt: { gt: new Date() } }, orderBy: { createdAt: "desc" } }),
     db.teamMember.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
-    db.user.findUniqueOrThrow({ where: { id: user.id }, select: { digestOptIn: true, teamMemberId: true } }),
+    db.user.findUniqueOrThrow({ where: { id: user.id }, select: { digestOptIn: true, newNoticeEmail: true, teamMemberId: true } }),
   ]);
   const editor = can(user.role, "EDITOR");
   const policy = {
@@ -45,6 +45,7 @@ export default async function Profile() {
           <WorkspacesForm connected={!!ws} last4={ws?.tokenLast4 ?? null} available={!!env.WORKSPACES_ACTIONS_URL} />
           <CardHeader title="Daily digest" />
           <DigestToggle on={me.digestOptIn} canSend={!!ws && !!me.teamMemberId} />
+          <NewNoticeToggle on={me.newNoticeEmail} canSend={!!ws} />
         </Card>
 
         {editor && (

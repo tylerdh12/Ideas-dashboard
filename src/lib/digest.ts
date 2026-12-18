@@ -1,4 +1,5 @@
 import "server-only";
+import { getAlertRules } from "./settings";
 import { db } from "./db";
 import { env } from "./env";
 import { loadAllOpportunities } from "./data";
@@ -16,13 +17,17 @@ export async function sendDigests() {
   if (!users.length) return { sent: 0, skipped: 0 };
   const rows = await loadAllOpportunities();
   const members = await db.teamMember.findMany({ where: { active: true }, select: { id: true, name: true, capacity: true } });
-  const all = buildAlerts(rows, coverageByOwner(rows, members));
+  const all = buildAlerts(rows, coverageByOwner(rows, members), new Date(), await getAlertRules());
   let sent = 0, skipped = 0;
   for (const u of users) {
     const token = await workspacesToken(u.id);
     if (!token) { skipped++; continue; }
     const mine = u.teamMemberId ? new Set(rows.filter((r) => r.owners.some((o) => o.id === u.teamMemberId)).map((r) => r.id)) : null;
-    const list = all.filter((a) => !a.dealId || !mine || mine.has(a.dealId)).slice(0, 25);
+    const notes = await db.notification.findMany({ where: { userId: u.id, readAt: null, createdAt: { gte: new Date(Date.now() - 86_400_000) } }, orderBy: { createdAt: "desc" }, take: 10 });
+    const list = [
+      ...notes.map((n) => ({ key: n.id, severity: "info" as const, text: n.text, href: n.href ?? "/notifications" })),
+      ...all.filter((a) => !a.dealId || !mine || mine.has(a.dealId)),
+    ].slice(0, 25);
     if (!list.length) { skipped++; continue; }
     const base = env.APP_URL ?? "";
     const body = [

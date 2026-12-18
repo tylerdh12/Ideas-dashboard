@@ -4,7 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import { Copy, Trash2 } from "lucide-react";
 import type { ActionState } from "@/app/actions/opportunity";
 import { createAccessToken, removeAiSettings, revokeAccessToken, saveAiSettings, testAiSettings } from "@/app/actions/profile";
-import { linkTeamMember, removeWorkspacesToken, saveWorkspacesToken, setDigest } from "@/app/actions/integrations";
+import { linkTeamMember, removeWorkspacesToken, saveWorkspacesToken, setDigest, setNewNoticeEmail } from "@/app/actions/integrations";
 import { Button, Field, inputCls } from "@/components/ui";
 
 function Msg({ s }: { s?: ActionState }) {
@@ -121,6 +121,16 @@ export function DigestToggle({ on, canSend }: { on: boolean; canSend: boolean })
     <label className="flex items-center gap-2 px-5 pb-5 text-sm">
       <input type="checkbox" defaultChecked={on} disabled={busy || !canSend} onChange={(e) => start(() => setDigest(e.target.checked))} />
       Email me a daily digest of alerts on my deals {canSend ? "" : <span className="text-fg-muted">(connect Google Workspace and link yourself to a team member first)</span>}
+    </label>
+  );
+}
+
+export function NewNoticeToggle({ on, canSend }: { on: boolean; canSend: boolean }) {
+  const [busy, start] = useTransition();
+  return (
+    <label className="flex items-center gap-2 px-5 pb-5 text-sm">
+      <input type="checkbox" defaultChecked={on} disabled={busy || !canSend} onChange={(e) => start(() => setNewNoticeEmail(e.target.checked))} />
+      Email me when a new IDEAS notice comes in {canSend ? "" : <span className="text-fg-muted">(connect Google Workspace first)</span>}
     </label>
   );
 }

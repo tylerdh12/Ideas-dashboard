@@ -6,7 +6,7 @@ import { useTheme } from "next-themes";
 import { useEffect, useState, type ReactNode } from "react";
 import {
   Activity, BarChart3, ClipboardList, Database, KanbanSquare, LayoutDashboard, List, LogOut, Moon,
-  Bell, Eye, HardDrive, Inbox, PanelLeft, Search, ShieldCheck, Sparkles, Sun, Target, Trophy, Users,
+  Bell, BellDot, CheckSquare, Eye, MailCheck, SlidersHorizontal, HardDrive, Inbox, PanelLeft, Search, ShieldCheck, Sparkles, Sun, Target, Trophy, Users,
 } from "lucide-react";
 import { cn } from "@/lib/format";
 import { CommandPalette } from "./command-palette";
@@ -22,6 +22,7 @@ const NAV: { section: string; items: NavItem[] }[] = [
       { href: "/opportunities", label: "Opportunities", icon: <List size={16} /> },
       { href: "/opportunities?stage=pursuits", label: "Pursuits", icon: <Target size={16} /> },
       { href: "/intake", label: "Intake queue", icon: <Inbox size={16} /> },
+      { href: "/tasks", label: "Tasks", icon: <CheckSquare size={16} /> },
       { href: "/alerts", label: "Alerts", icon: <Bell size={16} /> },
       { href: "/search", label: "Search by meaning", icon: <Sparkles size={16} /> },
     ],
@@ -40,6 +41,8 @@ const NAV: { section: string; items: NavItem[] }[] = [
       { href: "/admin/import", label: "Data Import", icon: <Database size={16} />, min: "ADMIN" },
       { href: "/admin/team", label: "Team & Owners", icon: <Users size={16} />, min: "ADMIN" },
       { href: "/admin/users", label: "Users & Access", icon: <ShieldCheck size={16} />, min: "ADMIN" },
+      { href: "/admin/settings", label: "Alert rules & emails", icon: <SlidersHorizontal size={16} />, min: "ADMIN" },
+      { href: "/admin/outcomes", label: "Outcome inbox", icon: <MailCheck size={16} />, min: "ADMIN" },
       { href: "/admin/storage", label: "Storage & Jobs", icon: <HardDrive size={16} />, min: "ADMIN" },
       { href: "/admin/audit", label: "Audit Log", icon: <ClipboardList size={16} />, min: "ADMIN" },
       { href: "/admin/view-as", label: "View as user", icon: <Eye size={16} />, min: "DEVELOPER" },
@@ -55,6 +58,7 @@ export function AppShell({
   signOutAction,
   viewingAs,
   stopViewAsAction,
+  unread = 0,
   children,
 }: {
   user: { name: string | null; email: string; role: Role };
@@ -62,6 +66,7 @@ export function AppShell({
   signOutAction: () => Promise<void>;
   viewingAs?: { by: string } | null;
   stopViewAsAction?: () => Promise<void>;
+  unread?: number;
   children: ReactNode;
 }) {
   const path = usePathname();
@@ -156,6 +161,10 @@ export function AppShell({
             <kbd className="rounded border border-border px-1.5 text-[10px]">⌘K</kbd>
           </button>
           <div className="flex-1" />
+          <Link href="/notifications" className="relative rounded p-1.5 text-fg-muted hover:bg-muted" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}>
+            {unread ? <BellDot size={16} /> : <Bell size={16} />}
+            {unread > 0 && <span className="absolute -top-0.5 -right-0.5 grid min-w-4 place-items-center rounded-full bg-red-600 px-1 text-[10px] font-semibold text-white">{unread > 99 ? "99+" : unread}</span>}
+          </Link>
           <button
             onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
             className="rounded p-1.5 text-fg-muted hover:bg-muted"

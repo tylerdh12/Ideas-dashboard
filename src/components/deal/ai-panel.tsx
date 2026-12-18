@@ -5,6 +5,8 @@ import { FileText, Loader2, ShieldAlert, Sparkles, Target } from "lucide-react";
 import { runAi, type AiKind } from "@/app/actions/ai";
 import { saveTextToDrive } from "@/app/actions/integrations";
 import { Badge, Button } from "@/components/ui";
+import { AiDetailsResult } from "./workflow-bits";
+import { ListChecks } from "lucide-react";
 
 type Brief = { summary: string; serviceType: string; bandwidth: string | null; sites: string[]; keyDates: string[]; openQuestions: string[] };
 type Bid = { recommendation: string; confidence: string; winOdds: string; scores: Record<string, number>; rationale: string; similarOutcomes: string };
@@ -25,6 +27,7 @@ export function AiPanel({ id, title, cachedBrief, workspaces }: { id: string; ti
   const [bid, setBid] = useState<Bid | null>(null);
   const [risks, setRisks] = useState<Risks | null>(null);
   const [outline, setOutline] = useState<Outline | null>(null);
+  const [details, setDetails] = useState<Parameters<typeof AiDetailsResult>[0]["r"] | null>(null);
   const [saved, setSaved] = useState<string | null>(null);
 
   const go = (k: AiKind) => start(async () => {
@@ -36,6 +39,7 @@ export function AiPanel({ id, title, cachedBrief, workspaces }: { id: string; ti
     if (k === "bid") setBid(r.result as Bid);
     if (k === "risks") setRisks(r.result as Risks);
     if (k === "outline") setOutline(r.result as Outline);
+    if (k === "details") setDetails(r.result as Parameters<typeof AiDetailsResult>[0]["r"]);
   });
   const btn = (k: AiKind, label: string, icon: React.ReactNode) => (
     <Button disabled={pending} onClick={() => go(k)}>{running === k ? <Loader2 size={14} className="animate-spin" /> : icon} {label}</Button>
@@ -48,10 +52,17 @@ export function AiPanel({ id, title, cachedBrief, workspaces }: { id: string; ti
         {btn("bid", "Go/no-go + odds", <Target size={14} />)}
         {btn("risks", "Risks", <ShieldAlert size={14} />)}
         {btn("outline", "Capture outline", <FileText size={14} />)}
+        {btn("details", "Agency, location & owner", <ListChecks size={14} />)}
       </div>
-      <p className="text-xs text-fg-muted">Runs on your own model and key (Profile → AI). AI output is a starting point; check it before you rely on it.</p>
+      <p className="text-xs text-fg-muted">Runs on your own model and key (Profile → AI). AI output is a starting point; check it before you rely on it. Never paste CUI into AI tools; mark the deal or document as CUI instead.</p>
       {error && <p className="text-red-600">{error}</p>}
 
+      {details && (
+        <section className="space-y-2">
+          <h3 className="font-semibold">Agency, location and owner</h3>
+          <AiDetailsResult id={id} r={details} />
+        </section>
+      )}
       {brief && (
         <section className="space-y-2">
           <h3 className="font-semibold">Brief</h3>

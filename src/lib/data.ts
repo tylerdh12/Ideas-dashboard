@@ -10,6 +10,8 @@ export async function loadAllOpportunities() {
     include: {
       agency: true,
       owners: { include: { teamMember: true }, orderBy: { isLead: "desc" } },
+      stageChanges: { orderBy: { changedAt: "desc" }, take: 1, select: { changedAt: true } },
+      tasks: { where: { status: "OPEN" }, orderBy: [{ dueDate: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }], include: { owner: { select: { id: true, name: true } } } },
     },
     orderBy: [{ dueDate: "asc" }],
   });
@@ -43,6 +45,32 @@ export async function loadAllOpportunities() {
     setAside: r.setAside,
     contractVehicle: r.contractVehicle,
     owners: r.owners.map((o) => ({ id: o.teamMember.id, name: o.teamMember.name, isLead: o.isLead })),
+    decisionAt: r.decisionAt,
+    stageSince: r.stageChanges[0]?.changedAt ?? r.createdAt,
+    crmOpportunityId: r.crmOpportunityId,
+    engagementScriptId: r.engagementScriptId,
+    salesAck: r.salesAck,
+    sentToSalesAt: r.sentToSalesAt,
+    salesAckAt: r.salesAckAt,
+    noBidReasons: r.noBidReasons,
+    reversedToNoBid: r.reversedToNoBid,
+    rfpReleaseDate: r.rfpReleaseDate,
+    issuedDate: r.issuedDate,
+    internalDueDate: r.internalDueDate,
+    legalReviewDate: r.legalReviewDate,
+    lpta: r.lpta,
+    eInvoicing: r.eInvoicing,
+    account: r.account,
+    userAgency: r.userAgency,
+    locationBase: r.locationBase,
+    locationCity: r.locationCity,
+    locationState: r.locationState,
+    locationNeedsReview: r.locationNeedsReview,
+    needsReReview: r.needsReReview,
+    containsCui: r.containsCui,
+    solicitationPhase: r.solicitationPhase,
+    taskAccepted: r.taskAccepted,
+    openTasks: r.tasks.map((t) => ({ id: t.id, title: t.title, dueDate: t.dueDate, owner: t.owner })),
   }));
 }
 
@@ -52,12 +80,13 @@ export async function loadOpportunities(filters: Filters) {
 }
 
 export async function loadFilterOptions() {
-  const [members, agencies, lastSync] = await Promise.all([
+  const [members, agencies, accountRows, lastSync] = await Promise.all([
     db.teamMember.findMany({ where: { active: true }, orderBy: { name: "asc" }, select: { id: true, name: true } }),
     db.agency.findMany({ orderBy: { name: "asc" }, select: { id: true, name: true } }),
+    db.opportunity.findMany({ where: { account: { not: null } }, distinct: ["account"], select: { account: true }, orderBy: { account: "asc" } }),
     db.syncRun.findFirst({ where: { dryRun: false, finishedAt: { not: null } }, orderBy: { finishedAt: "desc" } }),
   ]);
-  return { members, agencies, lastSyncAt: lastSync?.finishedAt ?? null };
+  return { members, agencies, accounts: accountRows.map((a) => a.account!).filter(Boolean), lastSyncAt: lastSync?.finishedAt ?? null };
 }
 
 /** Everything a filtered dashboard page needs, in one call. */

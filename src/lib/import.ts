@@ -2,6 +2,9 @@ import "server-only";
 import type { Stage } from "@/generated/prisma/enums";
 import { db } from "./db";
 import { resolveOwners } from "./owners";
+import { parseIdeasId } from "./ideas-id";
+import { guessNoBidReasons } from "./no-bid";
+import { bumpCounter } from "./settings";
 
 export type RawRow = Record<string, string | undefined>;
 
@@ -19,6 +22,14 @@ const COLUMN_ALIASES: Record<string, string[]> = {
   status: ["status", "stage"],
   psmEmail: ["psm email", "psm"],
   createdAt: ["posted", "posted date", "created", "created date", "date added"],
+  rfpReleaseDate: ["rfp release date", "release date", "rfp release", "released"],
+  issuedDate: ["date issued", "issued", "issue date"],
+  setAside: ["set-aside", "set aside", "setaside"],
+  crmOpportunityId: ["sfdc id", "sfdc opportunity id", "salesforce id", "opportunity id", "dynamics id", "crm id", "crm opportunity id"],
+  engagementScriptId: ["engagement script id", "script id", "engagement script"],
+  account: ["account", "account name"],
+  userAgency: ["user agency", "end user agency", "using agency"],
+  noBidReason: ["no bid reason", "no-bid reason", "reason for no bid", "no bid reasons"],
 };
 
 const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
@@ -76,7 +87,7 @@ export type ImportResult = {
   preview: { ideasId: string; action: "create" | "update" | "unchanged"; title: string; changes?: string[] }[];
 };
 
-const TRACKED = ["tsrNumber", "title", "description", "contractingOffice", "estimatedValue", "dueDate", "closeDate", "psmEmail", "ownerRaw", "stage"] as const;
+const TRACKED = ["tsrNumber", "title", "description", "contractingOffice", "estimatedValue", "dueDate", "closeDate", "psmEmail", "ownerRaw", "stage", "rfpReleaseDate", "issuedDate", "setAside", "crmOpportunityId", "engagementScriptId", "account", "userAgency"] as const;
 
 export async function importRows(
   rows: RawRow[],
@@ -120,7 +131,31 @@ export async function importRows(
         psmEmail: get("psmEmail") ?? null,
         ownerRaw: get("owner") ?? null,
         stage: parseStage(get("status")) ?? "NEW",
+        rfpReleaseDate: parseDate(get("rfpReleaseDate")),
+        issuedDate: parseDate(get("issuedDate")),
+        setAside: get("setAside") ?? null,
+        crmOpportunityId: get("crmOpportunityId") ?? null,
+        engagementScriptId: get("engagementScriptId") ?? null,
+        account: get("account") ?? null,
+        userAgency: get("userAgency") ?? null,
       };
+      const noBid = get("noBidReason");
+      // Amendments (…-0001) belong to their parent deal; they're recorded with it, not created as a deal.
+      const { base, amendment } = parseIdeasId(ideasId);
+      if (amendment) {
+        const parent = await db.opportunity.findUnique({ where: { ideasId: base }, select: { id: true } });
+        const known = await db.amendment.findUnique({ where: { ideasId: ideasId.toUpperCase() }, select: { id: true } });
+        if (parent && !known) {
+          result.updated++;
+          result.preview.push({ ideasId, action: "update", title: incoming.title, changes: ["amendment"] });
+          if (!opts.dryRun) {
+            const { recordAmendment } = await import("./amendments");
+            await recordAmendment({ parentId: parent.id, ideasId, userId: opts.actorId ?? null, fields: { dueDate: incoming.dueDate, closeDate: incoming.closeDate, estimatedValue: incoming.estimatedValue, rfpReleaseDate: incoming.rfpReleaseDate, issuedDate: incoming.issuedDate } });
+          }
+          continue;
+        }
+        if (known) { result.unchanged++; result.preview.push({ ideasId, action: "unchanged", title: incoming.title }); continue; }
+      }
       const existing = await db.opportunity.findUnique({ where: { ideasId }, include: { agency: true } });
 
       if (!existing) {
@@ -134,6 +169,7 @@ export async function importRows(
         await db.opportunity.create({
           data: {
             ideasId, ...incoming, agencyId: agency?.id, source: opts.source, createdAt,
+            ...(noBid ? { noBidReasons: guessNoBidReasons(noBid), noBidOther: noBid } : {}),
             owners: { create: memberIds.map((id, i) => ({ teamMemberId: id, isLead: i === 0 })) },
             stageChanges: { create: { toStage: incoming.stage, changedAt: createdAt } },
           },
@@ -176,6 +212,7 @@ export async function importRows(
     }
   }
   result.unresolvedOwners = [...unresolved];
+  if (!opts.dryRun) await bumpCounter("duplicatesSuppressed", result.merged);
 
   if (run) {
     await db.syncRun.update({

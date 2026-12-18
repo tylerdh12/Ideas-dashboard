@@ -2,7 +2,7 @@
  * Every number on every page comes from this file, so the same metric can never disagree
  * between pages (the old app showed three different win rates).
  */
-import { addDays, differenceInCalendarDays, format, startOfDay, startOfMonth, subMonths } from "date-fns";
+import { addDays, differenceInCalendarDays, format, startOfDay, startOfMonth, startOfWeek, subDays, subMonths, subWeeks } from "date-fns";
 import type { Stage } from "@/generated/prisma/enums";
 import { ACTIVE_STAGES, OPEN_STAGES, PURSUIT_STAGES, STAGES } from "./stages";
 
@@ -205,3 +205,103 @@ export function dataQuality(rows: MetricOpp[], unresolvedAliases: number, now = 
 }
 
 export { ACTIVE_STAGES, OPEN_STAGES, PURSUIT_STAGES };
+
+/* ---------- The four core metrics from the July 9 meeting, and the leadership view ---------- */
+
+type Extra = MetricOpp & {
+  decision?: string;
+  noBidReasons?: string[];
+  reversedToNoBid?: boolean;
+  rfpReleaseDate?: Date | null;
+  sentToSalesAt?: Date | null;
+  salesAck?: string;
+  locationBase?: string | null;
+  locationState?: string | null;
+};
+
+/** Notices surfaced per day (last `days` days) and per week (last `weeks` weeks), by intake date. */
+export function intakeVolume(rows: MetricOpp[], now = new Date(), days = 30, weeks = 12) {
+  const today = startOfDay(now);
+  const daily = Array.from({ length: days }, (_, i) => {
+    const d = subDays(today, days - 1 - i);
+    return { key: format(d, "yyyy-MM-dd"), label: format(d, "MMM d"), count: 0 };
+  });
+  const weekStart = (d: Date) => startOfWeek(d, { weekStartsOn: 1 });
+  const weekly = Array.from({ length: weeks }, (_, i) => {
+    const d = weekStart(subWeeks(today, weeks - 1 - i));
+    return { key: format(d, "yyyy-MM-dd"), label: `Wk ${format(d, "MMM d")}`, count: 0 };
+  });
+  const di = new Map(daily.map((b, i) => [b.key, i]));
+  const wi = new Map(weekly.map((b, i) => [b.key, i]));
+  for (const r of rows) {
+    const d = di.get(format(r.createdAt, "yyyy-MM-dd"));
+    if (d !== undefined) daily[d].count++;
+    const w = wi.get(format(weekStart(r.createdAt), "yyyy-MM-dd"));
+    if (w !== undefined) weekly[w].count++;
+  }
+  const last7 = daily.slice(-7).reduce((a, b) => a + b.count, 0);
+  return { daily, weekly, perDay7: Math.round((last7 / 7) * 10) / 10 };
+}
+
+/** Bid vs no-bid from the recorded decision (not the stage), plus reversals. */
+export function bidNoBid(rows: Extra[]) {
+  let pursue = 0, noBid = 0, undecided = 0, reversed = 0;
+  for (const r of rows) {
+    if (r.decision === "PURSUE") pursue++;
+    else if (r.decision === "NO_BID") noBid++;
+    else undecided++;
+    if (r.reversedToNoBid) reversed++;
+  }
+  const decided = pursue + noBid;
+  return { pursue, noBid, undecided, reversed, bidRate: decided ? pursue / decided : null };
+}
+
+/** How the no-bid reasons break down. A deal with two reasons counts for both. */
+export function noBidReasonCounts(rows: Extra[], labels: Record<string, string>) {
+  const m = new Map<string, number>();
+  let unreasoned = 0;
+  for (const r of rows) {
+    if (r.decision !== "NO_BID") continue;
+    if (!r.noBidReasons?.length) { unreasoned++; continue; }
+    for (const k of r.noBidReasons) m.set(k, (m.get(k) ?? 0) + 1);
+  }
+  const list = [...m.entries()].map(([k, count]) => ({ key: k, reason: labels[k] ?? k, count })).sort((a, b) => b.count - a.count);
+  return { list, unreasoned };
+}
+
+const avg = (xs: number[]) => (xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 10) / 10 : null);
+
+/** Intake lag: release -> in the dashboard -> sent to sales ("it sat two weeks before anyone saw it"). */
+export function intakeLag(rows: Extra[]) {
+  const toSurface = rows.filter((r) => r.rfpReleaseDate).map((r) => Math.max(0, differenceInCalendarDays(r.createdAt, r.rfpReleaseDate!)));
+  const toSales = rows.filter((r) => r.sentToSalesAt).map((r) => Math.max(0, differenceInCalendarDays(r.sentToSalesAt!, r.rfpReleaseDate ?? r.createdAt)));
+  return { releaseToSurfaced: avg(toSurface), surfacedN: toSurface.length, releaseToSales: avg(toSales), salesN: toSales.length };
+}
+
+/** Open deals still sitting long after release with no decision (leadership view, Jul 16). */
+export function agingSinceRelease(rows: Extra[], days = 14, now = new Date()) {
+  const today = startOfDay(now);
+  return rows.filter((r) => ACTIVE_STAGES.includes(r.stage) && (r.decision ?? "UNDECIDED") === "UNDECIDED" && differenceInCalendarDays(today, r.rfpReleaseDate ?? r.createdAt) >= days);
+}
+
+/** Opportunities grouped by base/installation, falling back to state (Barney, Jul 9). */
+export function byLocation(rows: Extra[]) {
+  const m = new Map<string, { name: string; total: number; open: number; won: number; lost: number }>();
+  for (const r of rows) {
+    const name = r.locationBase?.trim() || (r.locationState ? `${r.locationState} (no base)` : "No location");
+    const e = m.get(name) ?? { name, total: 0, open: 0, won: 0, lost: 0 };
+    e.total++;
+    if (OPEN_STAGES.includes(r.stage)) e.open++;
+    if (r.stage === "WON") e.won++;
+    if (r.stage === "LOST") e.lost++;
+    m.set(name, e);
+  }
+  return [...m.values()].sort((a, b) => b.total - a.total);
+}
+
+/** Sales follow-up status counts. */
+export function salesAckCounts(rows: Extra[]) {
+  const c = { NOT_SENT: 0, PENDING: 0, ACKNOWLEDGED: 0, DECLINED: 0 } as Record<string, number>;
+  for (const r of rows) if (r.salesAck) c[r.salesAck] = (c[r.salesAck] ?? 0) + 1;
+  return c;
+}

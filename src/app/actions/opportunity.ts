@@ -11,6 +11,12 @@ import { db } from "@/lib/db";
 import { parseDate, parseMoney } from "@/lib/import";
 import { STAGES } from "@/lib/stages";
 import { ingestDocument, removeDocument, UploadError } from "@/lib/documents";
+import { parseIdeasId } from "@/lib/ideas-id";
+import { findParent, recordAmendment } from "@/lib/amendments";
+import { isNoBidReason } from "@/lib/no-bid";
+import { notifyMembers } from "@/lib/notify";
+import { bumpCounter } from "@/lib/settings";
+import { queueBidFolders } from "@/lib/workflow-jobs";
 
 export type ActionState = { ok?: boolean; error?: string; message?: string } | undefined;
 
@@ -34,6 +40,24 @@ const DealFields = z.object({
   competitors: opt(2000),
   bidStrategy: opt(10_000),
   internalNotes: opt(10_000),
+  crmOpportunityId: opt(60),
+  engagementScriptId: opt(60),
+  solicitationPhase: z.enum(["RFI", "DRAFT", "FINAL", "NEGOTIATION", "EVALUATION", ""]).optional().transform((v) => (v ? v : null)),
+  rfpReleaseDate: z.string().optional().transform((v) => parseDate(v)),
+  issuedDate: z.string().optional().transform((v) => parseDate(v)),
+  internalDueDate: z.string().optional().transform((v) => parseDate(v)),
+  legalReviewDate: z.string().optional().transform((v) => parseDate(v)),
+  userAgency: opt(120),
+  account: opt(120),
+  locationBase: opt(200),
+  locationCity: opt(120),
+  locationState: opt(60),
+  lpta: z.string().optional().transform((v) => v === "on"),
+  eInvoicing: z.string().optional().transform((v) => v === "on"),
+  containsCui: z.string().optional().transform((v) => v === "on"),
+  locationNeedsReview: z.string().optional().transform((v) => v === "on"),
+  taskAccepted: z.string().optional().transform((v) => v === "on"),
+  taskAcceptedBy: opt(120),
 });
 
 const form = (fd: FormData) => Object.fromEntries([...fd.entries()].filter(([, v]) => typeof v === "string")) as Record<string, string>;
@@ -44,11 +68,18 @@ async function agencyId(name: string | null | undefined) {
   return (await db.agency.upsert({ where: { name }, create: { name }, update: {} })).id;
 }
 
-export async function checkDuplicate(ideasId: string) {
+/** As-you-type check (Carrie): says whether a number is already tracked, or is an amendment of a tracked deal. */
+export async function checkDuplicate(ideasId: string): Promise<{ kind: "duplicate" | "amendment" | "known-amendment"; id: string; title: string } | null> {
   await requireRole("VIEWER");
-  const id = z.string().trim().max(40).parse(ideasId);
+  const id = z.string().trim().max(40).parse(ideasId).toUpperCase();
   if (id.length < 3) return null;
-  return db.opportunity.findUnique({ where: { ideasId: id }, select: { id: true, title: true } });
+  const exact = await db.opportunity.findUnique({ where: { ideasId: id }, select: { id: true, title: true } });
+  if (exact) return { kind: "duplicate", ...exact };
+  if (!parseIdeasId(id).amendment) return null;
+  const known = await db.amendment.findUnique({ where: { ideasId: id }, select: { opportunity: { select: { id: true, title: true } } } });
+  if (known) return { kind: "known-amendment", ...known.opportunity };
+  const parent = await findParent(id);
+  return parent ? { kind: "amendment", id: parent.id, title: parent.title } : null;
 }
 
 export async function createOpportunity(_: ActionState, fd: FormData): Promise<ActionState> {
@@ -56,8 +87,18 @@ export async function createOpportunity(_: ActionState, fd: FormData): Promise<A
   const parsed = DealFields.safeParse(form(fd));
   if (!parsed.success) return { error: firstError(parsed.error) };
   const { agency, ...d } = parsed.data;
+  d.ideasId = d.ideasId.toUpperCase();
   const dup = await db.opportunity.findUnique({ where: { ideasId: d.ideasId }, select: { id: true } });
-  if (dup) return { error: `${d.ideasId} is already in the dashboard.` };
+  if (dup) { await bumpCounter("duplicatesSuppressed"); return { error: `${d.ideasId} is already in the dashboard.` }; }
+  // An amendment number goes onto its parent deal instead of becoming a deal of its own.
+  if (parseIdeasId(d.ideasId).amendment) {
+    const parent = await findParent(d.ideasId);
+    if (parent) {
+      const r = await recordAmendment({ parentId: parent.id, ideasId: d.ideasId, userId: user.id, fields: d });
+      if (r.status === "unchanged") { await bumpCounter("duplicatesSuppressed"); return { error: `${d.ideasId} is already recorded as an amendment.` }; }
+      redirect(`/opportunities/${parent.id}?tab=amendments`);
+    }
+  }
   const created = await db.opportunity.create({
     data: { ...d, agencyId: await agencyId(agency), source: "MANUAL", triagedAt: new Date(), triagedById: user.id, stageChanges: { create: { toStage: "NEW", changedById: user.id } } },
   });
@@ -83,7 +124,11 @@ export async function updateOpportunity(id: string, _: ActionState, fd: FormData
   if (!Object.keys(changes).length) return { ok: true, message: "No changes" };
   // Edited fields become "locked": tracker syncs and re-captures won't overwrite them.
   const locked = [...new Set([...before.lockedFields, ...Object.keys(changes)])];
-  await db.opportunity.update({ where: { id }, data: { ...plain, agencyId: await agencyId(agency), lockedFields: locked } });
+  await db.opportunity.update({
+    where: { id },
+    data: { ...plain, agencyId: await agencyId(agency), lockedFields: locked, ...(d.taskAccepted && !before.taskAccepted ? { taskAcceptedAt: new Date() } : {}) },
+  });
+  if (d.containsCui && !before.containsCui) await db.embedding.deleteMany({ where: { opportunityId: id } });
   // Encrypted fields are recorded as "changed" without their contents.
   const redacted = Object.fromEntries(Object.entries(changes).map(([k, v]) => [k, ["description", "internalNotes", "bidStrategy", "competitors", "psmEmail", "incumbent"].includes(k) ? { from: "(redacted)", to: "(redacted)" } : v]));
   await audit({ actorId: user.id, action: "opportunity.update", entityType: "Opportunity", entityId: id, summary: `Edited ${Object.keys(changes).join(", ")}`, changes: redacted });
@@ -123,6 +168,12 @@ export async function setOwners(id: string, memberIds: string[], leadId: string 
     db.opportunityOwner.createMany({ data: valid.map((m, i) => ({ opportunityId: id, teamMemberId: m.id, isLead: leadId ? m.id === leadId : i === 0 })) }),
     db.opportunity.update({ where: { id }, data: { lockedFields: [...new Set([...before.lockedFields, "owners"])] } }),
   ]);
+  const beforeIds = new Set(before.owners.map((o) => o.teamMemberId));
+  const added = valid.filter((m) => !beforeIds.has(m.id)).map((m) => m.id);
+  const removed = before.owners.filter((o) => !ids.includes(o.teamMemberId)).map((o) => o.teamMemberId);
+  const deal = await db.opportunity.findUniqueOrThrow({ where: { id }, select: { ideasId: true, title: true } });
+  await notifyMembers(added, `You were assigned ${deal.ideasId}: ${deal.title}`, `/opportunities/${id}`, user.id);
+  await notifyMembers(removed, `${deal.ideasId} was reassigned to ${valid.map((m) => m.name).join(", ") || "nobody"}`, `/opportunities/${id}`, user.id);
   await audit({
     actorId: user.id, action: "opportunity.owners", entityType: "Opportunity", entityId: id, summary: `Owners set to ${valid.map((m) => m.name).join(", ") || "nobody"}`,
     changes: { owners: { from: before.owners.map((o) => o.teamMember.name), to: valid.map((m) => m.name) } },
@@ -135,6 +186,7 @@ const Scorecard = z.object({
   scoreCustomer: Score, scoreTechnical: Score, scoreCompetitive: Score, scorePrice: Score, scoreCapacity: Score,
   decision: z.enum(["UNDECIDED", "PURSUE", "NO_BID"]),
   decisionRationale: opt(5000),
+  noBidOther: opt(1000),
 });
 
 export async function saveScorecard(id: string, _: ActionState, fd: FormData): Promise<ActionState> {
@@ -143,14 +195,26 @@ export async function saveScorecard(id: string, _: ActionState, fd: FormData): P
   if (!p.success) return { error: firstError(p.error) };
   const before = await db.opportunity.findUniqueOrThrow({ where: { id } });
   const decisionChanged = p.data.decision !== before.decision;
-  if (p.data.decision !== "UNDECIDED" && !p.data.decisionRationale) return { error: "Add a sentence on why, so the team can learn from it later." };
+  const reasons = fd.getAll("noBidReasons").map(String).filter(isNoBidReason);
+  if (p.data.decision === "NO_BID") {
+    if (!reasons.length) return { error: "Pick at least one no-bid reason." };
+    if (reasons.includes("OTHER") && !p.data.noBidOther) return { error: "Say what the other reason is." };
+  } else if (p.data.decision === "PURSUE" && !p.data.decisionRationale) return { error: "Add a sentence on why, so the team can learn from it later." };
+  const reversed = decisionChanged && before.decision === "PURSUE" && p.data.decision === "NO_BID";
   await db.opportunity.update({
     where: { id },
-    data: { ...p.data, ...(decisionChanged ? { decisionAt: new Date(), decisionById: user.id } : {}) },
+    data: {
+      ...p.data,
+      noBidReasons: p.data.decision === "NO_BID" ? reasons : [],
+      noBidOther: p.data.decision === "NO_BID" && reasons.includes("OTHER") ? p.data.noBidOther : null,
+      ...(decisionChanged ? { decisionAt: new Date(), decisionById: user.id, needsReReview: false, reReviewReason: null } : {}),
+      ...(reversed ? { reversedToNoBid: true, reversedAt: new Date() } : {}),
+    },
   });
+  if (decisionChanged && p.data.decision === "PURSUE") await queueBidFolders(id, user.id);
   if (decisionChanged && p.data.decision === "NO_BID" && !["WON", "LOST", "ARCHIVED"].includes(before.stage)) await moveStage(id, "ARCHIVED");
-  const { decisionRationale: _r, ...scored } = p.data;
-  void _r;
+  const { decisionRationale: _r, noBidOther: _o, ...scored } = p.data;
+  void _r; void _o;
   await audit({ actorId: user.id, action: "opportunity.scorecard", entityType: "Opportunity", entityId: id, summary: `Scorecard saved${decisionChanged ? `, decision ${p.data.decision}` : ""}`, changes: diff(before as unknown as Record<string, unknown>, scored) });
   revalidatePath(`/opportunities/${id}`);
   return { ok: true, message: "Saved" };
@@ -161,6 +225,7 @@ const Outcome = z.object({
   outcomeReason: z.string().trim().min(3, "Say briefly why we won or lost").max(5000),
   awardedTo: opt(200),
   awardValue: z.string().optional().transform((v) => parseMoney(v)),
+  lessonsLearned: opt(10_000),
 });
 
 export async function recordOutcome(id: string, _: ActionState, fd: FormData): Promise<ActionState> {

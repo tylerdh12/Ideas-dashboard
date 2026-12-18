@@ -4,6 +4,7 @@ import { useActionState, useState, useTransition } from "react";
 import { CalendarPlus, ExternalLink, FolderOpen, Loader2, Trash2, UploadCloud, Video } from "lucide-react";
 import type { Stage } from "@/generated/prisma/enums";
 import { STAGE_META, STAGES } from "@/lib/stages";
+import { NO_BID_REASONS } from "@/lib/no-bid";
 import { addNote, deleteDocument, moveStage, recordOutcome, saveScorecard, setOwners, uploadDocuments, type ActionState } from "@/app/actions/opportunity";
 import { addDeadlineToCalendar, copyDocumentToDrive, findMeetingNotes, importMeetingNotes, openDriveFolder, scheduleReview } from "@/app/actions/integrations";
 import { Button, Field, inputCls } from "@/components/ui";
@@ -71,8 +72,10 @@ const SCORES = [
   ["scorePrice", "Price position"], ["scoreCapacity", "Team capacity"],
 ] as const;
 
-export function Scorecard({ id, values, disabled }: { id: string; values: Record<string, number | string | null>; disabled?: boolean }) {
+export function Scorecard({ id, values, disabled, noBidReasons = [], noBidOther }: { id: string; values: Record<string, number | string | null>; disabled?: boolean; noBidReasons?: string[]; noBidOther?: string | null }) {
   const [state, action, pending] = useActionState(saveScorecard.bind(null, id), undefined);
+  const [decision, setDecision] = useState(String(values.decision ?? "UNDECIDED"));
+  const [reasons, setReasons] = useState<string[]>(noBidReasons);
   return (
     <form action={action} className="space-y-4">
       <fieldset disabled={disabled} className="grid gap-3 sm:grid-cols-5">
@@ -87,20 +90,38 @@ export function Scorecard({ id, values, disabled }: { id: string; values: Record
       </fieldset>
       <fieldset disabled={disabled} className="grid gap-3 sm:grid-cols-[200px_1fr]">
         <Field label="Decision">
-          <select name="decision" defaultValue={String(values.decision ?? "UNDECIDED")} className={inputCls}>
+          <select name="decision" value={decision} onChange={(e) => setDecision(e.target.value)} className={inputCls}>
             <option value="UNDECIDED">Undecided</option><option value="PURSUE">Pursue</option><option value="NO_BID">No bid</option>
           </select>
         </Field>
-        <Field label="Why" hint="Required once you decide. This is what win/loss reporting learns from.">
+        <Field label="Why" hint={decision === "NO_BID" ? "Optional extra detail." : "Required to pursue. This is what win/loss reporting learns from."}>
           <textarea name="decisionRationale" defaultValue={String(values.decisionRationale ?? "")} rows={2} className={`${inputCls} h-auto py-2`} maxLength={5000} />
         </Field>
       </fieldset>
+      {decision === "NO_BID" && (
+        <fieldset disabled={disabled} className="space-y-2">
+          <legend className="text-sm font-medium">No-bid reasons <span className="font-normal text-fg-muted">(pick all that apply)</span></legend>
+          <div className="flex flex-wrap gap-1.5">
+            {NO_BID_REASONS.map((r) => {
+              const on = reasons.includes(r.key);
+              return (
+                <label key={r.key} className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs focus-within:ring-2 focus-within:ring-accent ${on ? "border-accent bg-accent/10 font-medium" : "border-border text-fg-muted"}`}>
+                  <input type="checkbox" name="noBidReasons" value={r.key} checked={on} className="sr-only"
+                    onChange={() => setReasons((x) => (on ? x.filter((k) => k !== r.key) : [...x, r.key]))} />
+                  {r.label}
+                </label>
+              );
+            })}
+          </div>
+          {reasons.includes("OTHER") && <input name="noBidOther" defaultValue={noBidOther ?? ""} placeholder="What's the other reason?" className={inputCls} maxLength={1000} required />}
+        </fieldset>
+      )}
       {!disabled && <div className="flex items-center gap-3"><Button variant="primary" disabled={pending}>Save scorecard</Button><Msg s={state} /></div>}
     </form>
   );
 }
 
-export function OutcomeForm({ id, values }: { id: string; values: { outcomeReason: string | null; awardedTo: string | null; awardValue: number | null; stage: Stage } }) {
+export function OutcomeForm({ id, values }: { id: string; values: { outcomeReason: string | null; awardedTo: string | null; awardValue: number | null; stage: Stage; lessonsLearned?: string | null } }) {
   const [state, action, pending] = useActionState(recordOutcome.bind(null, id), undefined);
   return (
     <form action={action} className="grid gap-3 sm:grid-cols-4">
@@ -115,6 +136,9 @@ export function OutcomeForm({ id, values }: { id: string; values: { outcomeReaso
       <Field label="Why we won or lost *" className="sm:col-span-4">
         <textarea name="outcomeReason" defaultValue={values.outcomeReason ?? ""} rows={3} className={`${inputCls} h-auto py-2`} required maxLength={5000}
           placeholder="e.g. Lost on price: incumbent bid 18% lower. Won: only bidder with on-net fiber at 3 of 4 sites." />
+      </Field>
+      <Field label="Lessons learned" className="sm:col-span-4" hint="What would we do differently next time?">
+        <textarea name="lessonsLearned" defaultValue={values.lessonsLearned ?? ""} rows={2} className={`${inputCls} h-auto py-2`} maxLength={10000} />
       </Field>
       <div className="flex items-center gap-3 sm:col-span-4"><Button variant="primary" disabled={pending}>Record outcome</Button><Msg s={state} /></div>
     </form>

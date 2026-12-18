@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ExternalLink, FileText, ShieldCheck } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ExternalLink, FileText, Lock, ShieldCheck } from "lucide-react";
 import { Badge, Card, CardHeader, Empty, StageBadge } from "@/components/ui";
 import { DealForm } from "@/components/deal/deal-form";
 import { AiPanel } from "@/components/deal/ai-panel";
@@ -8,6 +8,10 @@ import {
   DocActions, GeminiNotes, NoteForm, OutcomeForm, OwnersEditor, ReviewScheduler, Scorecard, StageSelect, UploadForm, WorkspaceButtons,
 } from "@/components/deal/client-bits";
 import { updateOpportunity } from "@/app/actions/opportunity";
+import { DocCuiToggle, HandoffButtons, LinkForm, LinkRow, ReReviewButton, SalesAckForm, TaskForm, TaskRow } from "@/components/deal/workflow-bits";
+import { amendmentLabel } from "@/lib/ideas-id";
+import { NO_BID_LABEL } from "@/lib/no-bid";
+import { phaseOf, SOLICITATION_PHASES } from "@/lib/stages";
 import { aiEnabled } from "@/lib/ai";
 import { can, requirePageRole } from "@/lib/auth";
 import { db } from "@/lib/db";
@@ -21,6 +25,9 @@ import { toNum } from "@/lib/format";
 const TABS = [
   { key: "details", label: "Details" },
   { key: "decision", label: "Go / no-go" },
+  { key: "tasks", label: "Tasks" },
+  { key: "handoff", label: "Sales & hand-off" },
+  { key: "amendments", label: "Amendments & links" },
   { key: "documents", label: "Documents" },
   { key: "notes", label: "Notes & meetings" },
   { key: "ai", label: "AI assist" },
@@ -48,6 +55,10 @@ export default async function Deal({ params, searchParams }: PageProps<"/opportu
       documents: { orderBy: { createdAt: "desc" } },
       notes: { include: { author: true }, orderBy: { createdAt: "desc" } },
       stageChanges: { include: { changedBy: true }, orderBy: { changedAt: "desc" } },
+      tasks: { include: { owner: true }, orderBy: [{ status: "asc" }, { dueDate: { sort: "asc", nulls: "last" } }, { createdAt: "asc" }] },
+      amendments: { orderBy: { number: "desc" } },
+      linksFrom: { include: { to: { select: { id: true, ideasId: true, title: true } } } },
+      linksTo: { include: { from: { select: { id: true, ideasId: true, title: true } } } },
     },
   });
   if (!d) notFound();
@@ -69,6 +80,13 @@ export default async function Deal({ params, searchParams }: PageProps<"/opportu
   const risk = riskFor({ ...d, value, agencyName: d.agency?.name ?? null, owners: d.owners.map((o) => ({ id: o.teamMemberId, name: o.teamMember.name, isLead: o.isLead })) });
   const scores = [d.scoreCustomer, d.scoreTechnical, d.scoreCompetitive, d.scorePrice, d.scoreCapacity];
   const scoreTotal = scores.every((s) => s != null) ? scores.reduce((a, b) => a! + b!, 0) : null;
+  const links = [
+    ...d.linksFrom.map((l) => ({ id: l.id, otherId: l.to.id, ideasId: l.to.ideasId, title: l.to.title, kind: l.kind, mustWinTogether: l.mustWinTogether })),
+    ...d.linksTo.map((l) => ({ id: l.id, otherId: l.from.id, ideasId: l.from.ideasId, title: l.from.title, kind: l.kind, mustWinTogether: l.mustWinTogether })),
+  ];
+  const openTasks = d.tasks.filter((t) => t.status === "OPEN").length;
+  const today = new Date(new Date().toDateString());
+  const official = Boolean(d.crmOpportunityId && d.engagementScriptId);
   let brief = null;
   try { brief = d.aiBrief ? JSON.parse(d.aiBrief) : null; } catch { brief = null; }
 
@@ -82,23 +100,45 @@ export default async function Deal({ params, searchParams }: PageProps<"/opportu
             {d.tsrNumber && <span>TSR {d.tsrNumber}</span>}
             <Badge>{d.source.toLowerCase()}</Badge>
             {d.triagedAt === null && <Badge className="border-sky-300 text-sky-700 dark:text-sky-300">In intake queue</Badge>}
+            {d.crmOpportunityId && <Badge title="Salesforce / Dynamics opportunity ID">Opp ID {d.crmOpportunityId}</Badge>}
+            {official && <Badge className="border-green-400 text-green-700 dark:text-green-300">Official</Badge>}
+            {d.taskAccepted && <Badge className="border-green-400 text-green-700 dark:text-green-300">Task accepted{d.taskAcceptedBy ? ` (${d.taskAcceptedBy})` : ""}</Badge>}
+            {d.solicitationPhase && <Badge>{SOLICITATION_PHASES.find((p) => p.key === d.solicitationPhase)?.label}</Badge>}
+            {d.lpta && <Badge>LPTA</Badge>}
+            {d.eInvoicing && <Badge>E-invoicing</Badge>}
+            {d.containsCui && <Badge className="border-red-400 text-red-700 dark:text-red-300"><Lock size={10} className="mr-1 inline" />CUI</Badge>}
+            {d.amendments.length > 0 && <Link href="?tab=amendments" className="underline">{d.amendments.length} amendment{d.amendments.length === 1 ? "" : "s"}</Link>}
             {d.sourceUrl && /^https:\/\//.test(d.sourceUrl) && (
               <a href={d.sourceUrl} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1 underline">IDEAS notice <ExternalLink size={11} /></a>
             )}
           </div>
           <h1 className="mt-1 text-xl font-semibold tracking-tight">{d.title}</h1>
-          <p className="mt-0.5 text-fg-muted">{d.agency?.name ?? "No agency"}{d.contractingOffice ? ` · ${d.contractingOffice}` : ""}</p>
+          <p className="mt-0.5 text-fg-muted">
+            {d.agency?.name ?? "No agency"}{d.userAgency && d.userAgency !== d.agency?.name ? ` for ${d.userAgency}` : ""}{d.contractingOffice ? ` · ${d.contractingOffice}` : ""}
+            {(d.locationBase || d.locationCity || d.locationState) && <> · {[d.locationBase, d.locationCity, d.locationState].filter(Boolean).join(", ")}{d.locationNeedsReview && <span className="ml-1 text-amber-600"> (location needs review)</span>}</>}
+          </p>
+          <p className="mt-0.5 text-xs text-fg-muted">Phase: {phaseOf(d.stage).label}</p>
         </div>
         <div className="flex items-center gap-2">
           {editor ? <StageSelect id={d.id} stage={d.stage} /> : <StageBadge stage={d.stage} />}
         </div>
       </div>
 
+      {d.needsReReview && (
+        <div role="alert" className="mb-4 flex flex-wrap items-center gap-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+          <AlertTriangle size={16} /> <span className="flex-1">This was a no-bid. {d.reReviewReason ?? "An amendment changed it."} Take another look.</span>
+          {editor && <ReReviewButton id={d.id} />}
+          {editor && <Link href="?tab=decision" className="underline">Change the decision</Link>}
+        </div>
+      )}
       <div className="mb-4 grid grid-cols-2 gap-3 md:grid-cols-5">
         <Card className="p-3"><div className="text-xs text-fg-muted">Est. value</div><div className="mt-1 font-semibold tabular">{money(value)}</div></Card>
-        <Card className="p-3"><div className="text-xs text-fg-muted">Response due</div><div className="mt-1 font-semibold">{date(d.dueDate)}</div>
-          {d.dueDate && <div className={cn("text-xs", due.tone === "danger" ? "text-red-600" : due.tone === "warn" ? "text-amber-600" : "text-fg-muted")}>{due.text}</div>}</Card>
-        <Card className="p-3"><div className="text-xs text-fg-muted">Decision</div><div className="mt-1 font-semibold">{d.decision === "UNDECIDED" ? "Undecided" : d.decision === "PURSUE" ? "Pursue" : "No bid"}</div></Card>
+        <Card className="p-3"><div className="text-xs text-fg-muted">Proposal due</div><div className="mt-1 font-semibold">{date(d.dueDate)}</div>
+          {d.dueDate && <div className={cn("text-xs", due.tone === "danger" ? "text-red-600" : due.tone === "warn" ? "text-amber-600" : "text-fg-muted")}>{due.text}</div>}
+          {(d.internalDueDate || d.legalReviewDate) && <div className="mt-1 text-xs text-fg-muted">{d.internalDueDate && <>Internal {date(d.internalDueDate)}</>}{d.internalDueDate && d.legalReviewDate && " · "}{d.legalReviewDate && <>Legal {date(d.legalReviewDate)}</>}</div>}</Card>
+        <Card className="p-3"><div className="text-xs text-fg-muted">Decision</div><div className="mt-1 font-semibold">{d.decision === "UNDECIDED" ? "Undecided" : d.decision === "PURSUE" ? "Pursue" : "No bid"}</div>
+          {d.decision === "NO_BID" && d.noBidReasons.length > 0 && <div className="truncate text-xs text-fg-muted" title={d.noBidReasons.map((r) => NO_BID_LABEL[r]).join(", ")}>{d.noBidReasons.map((r) => NO_BID_LABEL[r]).join(", ")}</div>}
+          {d.reversedToNoBid && <div className="text-xs text-amber-600">Changed from pursue</div>}</Card>
         <Card className="p-3"><div className="text-xs text-fg-muted">Go/no-go score</div><div className="mt-1 font-semibold">{scoreTotal == null ? "Not scored" : `${scoreTotal} / 25`}</div></Card>
         <Card className="p-3"><div className="text-xs text-fg-muted">Risk</div><div className={cn("mt-1 font-semibold", risk.level === "High" ? "text-red-600" : risk.level === "Medium" ? "text-amber-600" : "text-green-600")}>{risk.level}</div>
           <div className="truncate text-xs text-fg-muted" title={risk.reasons.map((r) => r.label).join(", ")}>{risk.reasons[0]?.label ?? "Nothing flagged"}</div></Card>
@@ -117,7 +157,7 @@ export default async function Deal({ params, searchParams }: PageProps<"/opportu
         {TABS.filter((t) => t.key !== "ai" || aiEnabled).map((t) => (
           <Link key={t.key} href={`?tab=${t.key}`} scroll={false}
             className={cn("-mb-px border-b-2 px-3 py-2 whitespace-nowrap", tab === t.key ? "border-accent font-medium" : "border-transparent text-fg-muted hover:text-fg")}>
-            {t.label}{t.key === "documents" && d.documents.length ? ` (${d.documents.length})` : ""}{t.key === "notes" && d.notes.length ? ` (${d.notes.length})` : ""}
+            {t.label}{t.key === "tasks" && openTasks ? ` (${openTasks})` : ""}{t.key === "documents" && d.documents.length ? ` (${d.documents.length})` : ""}{t.key === "notes" && d.notes.length ? ` (${d.notes.length})` : ""}
           </Link>
         ))}
       </nav>
@@ -135,6 +175,10 @@ export default async function Deal({ params, searchParams }: PageProps<"/opportu
               contractingOffice: d.contractingOffice ?? "", estimatedValue: value == null ? "" : String(value), dueDate: day(d.dueDate), closeDate: day(d.closeDate),
               psmEmail: d.psmEmail ?? "", priority: d.priority ?? "", probability: d.probability == null ? "" : String(d.probability), incumbent: d.incumbent ?? "",
               contractVehicle: d.contractVehicle ?? "", setAside: d.setAside ?? "", competitors: d.competitors ?? "", bidStrategy: d.bidStrategy ?? "", internalNotes: d.internalNotes ?? "",
+              crmOpportunityId: d.crmOpportunityId ?? "", engagementScriptId: d.engagementScriptId ?? "", solicitationPhase: d.solicitationPhase ?? "",
+              rfpReleaseDate: day(d.rfpReleaseDate), issuedDate: day(d.issuedDate), internalDueDate: day(d.internalDueDate), legalReviewDate: day(d.legalReviewDate),
+              userAgency: d.userAgency ?? "", account: d.account ?? "", locationBase: d.locationBase ?? "", locationCity: d.locationCity ?? "", locationState: d.locationState ?? "",
+              taskAcceptedBy: d.taskAcceptedBy ?? "", lpta: d.lpta, eInvoicing: d.eInvoicing, containsCui: d.containsCui, locationNeedsReview: d.locationNeedsReview, taskAccepted: d.taskAccepted,
             }}
           />
         </Card>
@@ -148,7 +192,7 @@ export default async function Deal({ params, searchParams }: PageProps<"/opportu
               <Scorecard id={d.id} disabled={!editor} values={{
                 scoreCustomer: d.scoreCustomer, scoreTechnical: d.scoreTechnical, scoreCompetitive: d.scoreCompetitive, scorePrice: d.scorePrice,
                 scoreCapacity: d.scoreCapacity, decision: d.decision, decisionRationale: d.decisionRationale,
-              }} />
+              }} noBidReasons={d.noBidReasons} noBidOther={d.noBidOther} />
               {d.decisionAt && <p className="mt-3 text-xs text-fg-muted">Decision recorded {dateTime(d.decisionAt)}</p>}
             </div>
           </Card>
@@ -159,11 +203,60 @@ export default async function Deal({ params, searchParams }: PageProps<"/opportu
             <Card>
               <CardHeader title="Award outcome" description="Recording why we won or lost is what makes the win/loss report useful." />
               <div className="px-5 pb-5">
-                {editor ? <OutcomeForm id={d.id} values={{ outcomeReason: d.outcomeReason, awardedTo: d.awardedTo, awardValue: toNum(d.awardValue), stage: d.stage }} />
-                  : <p>{d.outcomeReason ?? "No outcome recorded yet."}</p>}
+                {editor ? <OutcomeForm id={d.id} values={{ outcomeReason: d.outcomeReason, awardedTo: d.awardedTo, awardValue: toNum(d.awardValue), stage: d.stage, lessonsLearned: d.lessonsLearned }} />
+                  : <><p>{d.outcomeReason ?? "No outcome recorded yet."}</p>{d.lessonsLearned && <p className="mt-2 text-fg-muted"><span className="font-medium">Lessons learned:</span> {d.lessonsLearned}</p>}</>}
               </div>
             </Card>
           )}
+        </div>
+      )}
+
+      {tab === "tasks" && (
+        <Card>
+          <CardHeader title="Tasks" description="Who is doing what, by when. Several can run at once (technical, pricing, legal)." />
+          {editor && <div className="px-5 pb-4"><TaskForm id={d.id} members={members} /></div>}
+          {d.tasks.length ? (
+            <ul>{d.tasks.map((t) => <TaskRow key={t.id} editable={editor} task={{ id: t.id, title: t.title, status: t.status, dueDate: t.dueDate ? day(t.dueDate) : null, owner: t.owner?.name ?? null, late: Boolean(t.dueDate && t.dueDate < today) }} />)}</ul>
+          ) : <Empty title="No tasks yet" />}
+        </Card>
+      )}
+
+      {tab === "handoff" && (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader title="Sales follow-up" description={`Record whether the salesperson picked it up. Unanswered deals are flagged after a few days (Admin > Alert rules).${d.sentToSalesAt ? ` Sent ${date(d.sentToSalesAt)}.` : ""}${d.salesAckAt ? ` Answered ${date(d.salesAckAt)}.` : ""}`} />
+            <div className="px-5 pb-5"><SalesAckForm id={d.id} disabled={!editor} values={{ status: d.salesAck, by: d.salesAckBy, reason: d.salesDeclineReason }} /></div>
+          </Card>
+          <Card>
+            <CardHeader title="Hand-off emails" description="Uses the Sales and Contracts templates an admin set up. Drafting the Sales email starts the acknowledgment clock." />
+            <div className="px-5 pb-5">{editor ? <HandoffButtons id={d.id} connected={workspaces} /> : <p className="text-fg-muted">Users can draft hand-off emails.</p>}</div>
+          </Card>
+        </div>
+      )}
+
+      {tab === "amendments" && (
+        <div className="space-y-4">
+          <Card>
+            <CardHeader title="Amendments" description="Captured or typed amendment numbers (…-0001) land here with what they changed. Changes copy onto the deal unless someone edited that field here." />
+            {d.amendments.length ? (
+              <ul>{d.amendments.map((a) => {
+                const ch = (a.changes ?? {}) as Record<string, { from: unknown; to: unknown; applied: boolean }>;
+                return (
+                  <li key={a.id} className="border-t border-border px-5 py-3 text-sm">
+                    <div className="flex items-center gap-2"><span className="font-medium">{amendmentLabel(a.number)}</span><span className="font-mono text-xs text-fg-muted">{a.ideasId}</span><span className="ml-auto text-xs text-fg-muted">{dateTime(a.createdAt)}</span></div>
+                    {Object.keys(ch).length ? (
+                      <ul className="mt-1 text-xs">{Object.entries(ch).map(([k, v]) => <li key={k}><span className="text-fg-muted">{k}:</span> {String(v.from ?? "blank")} → <span className="font-medium">{String(v.to ?? "blank")}</span>{!v.applied && <span className="text-amber-600"> (not applied: edited here)</span>}</li>)}</ul>
+                    ) : <p className="mt-1 text-xs text-fg-muted">No field changes captured.</p>}
+                  </li>
+                );
+              })}</ul>
+            ) : <Empty title="No amendments">Add one by capturing the amendment page with the extension, or type its number (with -0001) on Add opportunity.</Empty>}
+          </Card>
+          <Card>
+            <CardHeader title="Related opportunities" description="Link paired TSRs that are awarded together, or any related deals." />
+            {editor && <div className="px-5 pb-4"><LinkForm id={d.id} /></div>}
+            {links.length ? <ul>{links.map((l) => <LinkRow key={l.id} link={l} editable={editor} />)}</ul> : <Empty title="No linked deals" />}
+          </Card>
         </div>
       )}
 
@@ -182,7 +275,8 @@ export default async function Deal({ params, searchParams }: PageProps<"/opportu
                       {doc.scanStatus === "CLEAN" ? <span className="inline-flex items-center gap-1 text-green-600"><ShieldCheck size={12} /> scanned</span> : <span className="text-fg-muted">{doc.scanStatus.toLowerCase()}</span>}
                     </td>
                     <td className="px-3 py-2 text-xs text-fg-muted whitespace-nowrap">{dateTime(doc.createdAt)}</td>
-                    <td className="px-5 py-2">{editor && <DocActions docId={doc.id} canCopy={workspaces} driveUrl={doc.driveUrl} driveError={doc.driveError} />}</td>
+                    <td className="px-3 py-2">{editor ? <DocCuiToggle docId={doc.id} cui={doc.cui} /> : doc.cui ? <span className="text-xs text-red-600">CUI</span> : null}</td>
+                    <td className="px-5 py-2">{editor && <DocActions docId={doc.id} canCopy={workspaces && !doc.cui && !d.containsCui} driveUrl={doc.driveUrl} driveError={doc.driveError} />}</td>
                   </tr>
                 ))}
               </tbody>
@@ -209,7 +303,8 @@ export default async function Deal({ params, searchParams }: PageProps<"/opportu
       {tab === "ai" && aiEnabled && (
         <div className="space-y-4">
           <Card className="p-5">
-            {editor ? <AiPanel id={d.id} title={d.title} cachedBrief={brief} workspaces={workspaces} /> : <p className="text-fg-muted">AI tools are available to users.</p>}
+            {d.containsCui ? <p className="text-fg-muted"><Lock size={14} className="mr-1 inline" />This deal is marked as containing CUI, so AI tools are off for it.</p>
+              : editor ? <AiPanel id={d.id} title={d.title} cachedBrief={brief} workspaces={workspaces} /> : <p className="text-fg-muted">AI tools are available to users.</p>}
           </Card>
           <Card>
             <CardHeader title="Most similar past deals" description="Decided deals whose details read most like this one, with how they turned out." />

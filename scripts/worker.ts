@@ -8,6 +8,7 @@ import { runDueJobs } from "../src/lib/jobs";
 import "../src/lib/sheet-mirror";
 import "../src/lib/drive-sync";
 import "../src/lib/semantic";
+import "../src/lib/workflow-jobs";
 
 let stopping = false;
 process.on("SIGTERM", () => { stopping = true; });

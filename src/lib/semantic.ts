@@ -37,14 +37,17 @@ export async function indexDeal(opportunityId: string, userId: string) {
   const { key, model } = k;
   const d = await db.opportunity.findUnique({
     where: { id: opportunityId },
-    include: { agency: true, notes: { select: { id: true, body: true } }, documents: { select: { id: true, mimeType: true, storage: true, storageKey: true } } },
+    include: { agency: true, notes: { select: { id: true, body: true } }, documents: { select: { id: true, mimeType: true, storage: true, storageKey: true, cui: true } } },
   });
   if (!d) return;
+  // CUI is never sent to the embeddings model; drop anything already indexed for this deal.
+  if (d.containsCui) { await rawDb.embedding.deleteMany({ where: { opportunityId } }); return; }
   const dealText = [d.title, d.agency?.name, d.contractingOffice, d.description, d.bidStrategy, d.setAside, d.contractVehicle].filter(Boolean).join("\n");
   await store(model, d.id, "DEAL", d.id, await embed(key, [dealText.slice(0, 6000)]));
   for (const n of d.notes) await store(model, d.id, "NOTE", n.id, await embed(key, chunkText(n.body, 2000, 5)));
   const have = new Set((await rawDb.embedding.findMany({ where: { opportunityId, sourceType: "DOCUMENT", model }, select: { sourceId: true }, distinct: ["sourceId"] })).map((e) => e.sourceId));
   for (const doc of d.documents) {
+    if (doc.cui) { await rawDb.embedding.deleteMany({ where: { sourceType: "DOCUMENT", sourceId: doc.id } }); continue; }
     if (have.has(doc.id)) continue; // documents don't change once stored
     const { bytes } = await storageFor(doc.storage).get(doc.storageKey);
     const text = await extractText(bytes, doc.mimeType);

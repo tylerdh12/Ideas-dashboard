@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { getAlertRules } from "@/lib/settings";
 import { AlertTriangle, CalendarClock, CheckCircle2, Hourglass, Trophy, UserX, Wallet } from "lucide-react";
 import { Bars } from "@/components/charts";
 import { FilterBar } from "@/components/filter-bar";
@@ -22,7 +23,7 @@ export default async function Overview({ searchParams }: PageProps<"/">) {
   const counts = stageCounts(rows);
   const coverage = coverageByOwner(rows, members);
   const agencies = byAgency(rows.filter((r) => OPEN_STAGES.includes(r.stage))).slice(0, 8);
-  const alerts = buildAlerts(rows, coverage).slice(0, 6);
+  const alerts = buildAlerts(rows, coverage, new Date(), await getAlertRules()).slice(0, 6);
   const unassignedActive = d.active.filter((r) => !r.owners.length).length;
   const awaiting = counts.SUBMITTED.count;
   const q = (extra: Record<string, string | undefined>) => toQuery(filters, extra);
