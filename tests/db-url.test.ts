@@ -15,16 +15,16 @@ describe("injected database credentials", () => {
   });
 
   it("builds DATABASE_URL with TLS by default and keeps an explicit DATABASE_URL", () => {
-    const env: NodeJS.ProcessEnv = { DATABASE_CREDENTIAL: "STRATEGIC_PURSUITS", [N]: '{"host":"h","user":"u","password":"x/y","database":"db"}' };
+    const env: Record<string, string | undefined> = { DATABASE_CREDENTIAL: "STRATEGIC_PURSUITS", [N]: '{"host":"h","user":"u","password":"x/y","database":"db"}' };
     expect(ensureDatabaseUrl(env)).toEqual({ source: N, shape: "json" });
     expect(env.DATABASE_URL).toBe("postgresql://u:x%2Fy@h/db?sslmode=require");
-    const set: NodeJS.ProcessEnv = { DATABASE_URL: "postgresql://x@y/z", [N]: "postgresql://u@h/db" };
+    const set: Record<string, string | undefined> = { DATABASE_URL: "postgresql://x@y/z", [N]: "postgresql://u@h/db" };
     expect(ensureDatabaseUrl(set).source).toBe("DATABASE_URL");
     expect(set.DATABASE_URL).toBe("postgresql://x@y/z");
   });
 
   it("needs a choice when several credentials are injected", () => {
-    const env: NodeJS.ProcessEnv = { CATALYST_CRED_A: "postgresql://u@h/a", CATALYST_CRED_B: "postgresql://u@h/b" };
+    const env: Record<string, string | undefined> = { CATALYST_CRED_A: "postgresql://u@h/a", CATALYST_CRED_B: "postgresql://u@h/b" };
     expect(ensureDatabaseUrl(env).source).toMatch(/ambiguous/);
     expect(env.DATABASE_URL).toBeUndefined();
   });

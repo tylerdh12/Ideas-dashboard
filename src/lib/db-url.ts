@@ -13,6 +13,9 @@ export function dbSchema() {
 /** Placeholder used only where nothing connects (prisma generate, next build). */
 export const BUILD_PLACEHOLDER_URL = "postgresql://build:build@localhost:5432/build";
 
+/** Any environment-like map (process.env, or a plain object in tests). */
+type Env = Record<string, string | undefined>;
+
 type Parts = { host?: string; port?: string | number; user?: string; password?: string; database?: string; sslmode?: string };
 
 const pick = (o: Record<string, unknown>, ...keys: string[]) => {
@@ -50,7 +53,7 @@ function parseUrl(raw: string): Parts {
  * platforms also split them into CATALYST_CRED_<NAME>_HOST, _PORT, _USER, _PASSWORD, _DATABASE.
  * Returns which shape was found (never the value) for the startup log.
  */
-export function parseCredential(name: string, env: NodeJS.ProcessEnv = process.env): { parts: Parts; shape: string } | null {
+export function parseCredential(name: string, env: Env = process.env): { parts: Parts; shape: string } | null {
   const raw = env[name]?.trim();
   if (raw) {
     if (/^postgres(ql)?:\/\//.test(raw)) return { parts: parseUrl(raw), shape: "url" };
@@ -86,7 +89,7 @@ export function buildUrl(p: Parts, sslmode?: string) {
  * DATABASE_CREDENTIAL (e.g. CATALYST_CRED_STRATEGIC_PURSUITS), or from the only CATALYST_CRED_* there is.
  * DB_SSLMODE (default "require") is applied when the credential doesn't say.
  */
-export function ensureDatabaseUrl(env: NodeJS.ProcessEnv = process.env): { source: string; shape?: string } {
+export function ensureDatabaseUrl(env: Env = process.env): { source: string; shape?: string } {
   if (env.DATABASE_URL) return { source: "DATABASE_URL" };
   const named = env.DATABASE_CREDENTIAL?.trim();
   const candidates = named ? [named.startsWith("CATALYST_CRED_") ? named : `CATALYST_CRED_${named.toUpperCase()}`]
